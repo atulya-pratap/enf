@@ -724,5 +724,16 @@
   .sp-page *, .sp-page *::before, .sp-page *::after {
     animation: none !important;
     transition: none !important;
+    .sp-note-form { text-align: left; }
+.sp-note-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg1);
+  color: var(--ink);
+  font: 400 14px/1.5 'Poppins', sans-serif;
+  resize: vertical;
+}
   }
 }
