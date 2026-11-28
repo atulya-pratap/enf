@@ -10,7 +10,7 @@ const FONTS =
 const IMG = (id, w = 800) => `https://images.unsplash.com/${id}?q=75&w=${w}&auto=format&fit=crop`;
 // Ask Unsplash for a smaller file when the card is small (faster on mobile data).
 const sized = (u, w) => (u && u.includes('unsplash.com') ? u.replace(/([?&])w=\d+/, `$1w=${w}`) : u);
-const hide = (e) => { e.currentTarget.style.display = 'none'; };
+const hide = (e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('noimg'); };
 
 const siteData = {
   meta: {
@@ -19,7 +19,7 @@ const siteData = {
     sticker: 'Edition 2025–26',
     headline: ['A year', 'worth', 'keeping.'],
     lede: 'A magazine of the people, places, and quiet spaces between the bells that made our school days ours.',
-    cover: IMG('photo-1523050854058-8df90110c9f1', 1000), // replace with your best batch photo
+    cover: IMG('photo-1503676260728-1c00da094a0b', 1400), // replace with your best batch photo
     footerBye: 'The year ends.',
     footerSign: 'The memories don’t.',
     finePrint: 'Made with love by JNV Varanasi, Edition 2025–26.',
@@ -297,9 +297,9 @@ export default function App() {
         </main>
       ) : (
         <main>
-          <section className="wrap hero">
+          <section className="hero">
             <div className="cover ph c1">
-              {m.cover && <img src={sized(m.cover, 1000)} alt="" onError={hide} />}
+              {m.cover && <img src={sized(m.cover, 1400)} alt="" onError={hide} />}
               <span className="sticker">{m.sticker}</span>
               <div className="in">
                 <p className="note">{m.note}</p>
@@ -310,6 +310,7 @@ export default function App() {
                 </h1>
               </div>
             </div>
+            <div className="wrap">
             <p className="lede">{m.lede}</p>
             <div className="cta">
               <a className="btn solid" href="#people">Meet the batch</a>
@@ -326,6 +327,7 @@ export default function App() {
                   {s.text}
                 </span>
               ))}
+            </div>
             </div>
           </section>
 
