@@ -1,511 +1,1037 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { createClient } from '@supabase/supabase-js';
-import StudentProfile from './StudentProfile.jsx';
-import './App.css';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import './StudentProfile.css';
 
-// Publishable key: safe to ship, but keep Row Level Security ON (public = read-only) for the student table.
-const supabase = createClient('https://pzplzdgdlnjfwbklxbfd.supabase.co', 'sb_publishable_N3pli21Nl9PtLXeFkiuizg_W5Aw5MpM');
+const PROFILE_FONTS =
+  'https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Playfair+Display:ital,wght@0,600;1,500&family=Poppins:wght@300;400;500;600&display=swap';
 
-const FONTS =
-  'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Caveat:wght@600;700&display=swap';
-const IMG = (id, w = 800) => `https://images.unsplash.com/${id}?q=75&w=${w}&auto=format&fit=crop`;
-// Ask Unsplash for a smaller file when the card is small (faster on mobile data).
-const sized = (u, w) => (u && u.includes('unsplash.com') ? u.replace(/([?&])w=\d+/, `$1w=${w}`) : u);
-const hide = (e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('noimg'); };
-
-const siteData = {
-  meta: {
-    brand: 'The Chronicle',
-    note: 'JNV Varanasi, 2025–26, with love',
-    sticker: 'Edition 2025–26',
-    headline: ['A year', 'worth', 'keeping.'],
-    lede: 'A magazine of the people, places, and quiet spaces between the bells that made our school days ours.',
-    cover: IMG('photo-1503676260728-1c00da094a0b', 1400), // replace with your best batch photo
-    footerBye: 'The year ends.',
-    footerSign: 'The memories don’t.',
-    finePrint: 'Made with love by JNV Varanasi, Edition 2025–26.',
-    submitUrl: '', // paste a Google Form link so classmates can send their work
-  },
-  contents: [
-    { p: '02', t: 'A note from us', to: 'note' },
-    { p: '04', t: 'The faces of the batch', to: 'people-preview' },
-    { p: '08', t: 'Stories from between the bells', to: 'stories' },
-    { p: '12', t: 'Moments we kept', to: 'photos' },
-    { p: '16', t: 'Poems, essays and sketches', to: 'creative' },
-  ],
-  wallScribbles: [
-    { text: 'stay in touch!!', color: '#E8384F', rotate: '-4deg', size: '2.1rem' },
-    { text: 'mess menu says ‘special’', color: '#12A150', rotate: '3deg' },
-    { text: 'last bench gang', color: '#8A4DFF', rotate: '-2deg' },
-    { text: '5:30 AM PT whistle', color: '#E5780A', rotate: '4deg', size: '1.95rem' },
-    { text: 'Page 47, open it silently', color: '#3B6CFF', rotate: '-3deg' },
-    { text: 'second family', color: '#D6338A', rotate: '2deg' },
-    { text: 'hostel charger = public property', color: '#0E8FA6', rotate: '-3deg', size: '1.9rem' },
-    { text: 'don’t forget us', color: '#E8384F', rotate: '3deg' },
-    { text: 'see you at the reunion', color: '#12A150', rotate: '-2deg' },
-  ],
-  intro: {
-    greeting: 'Dear reader,',
-    paragraphs: [
-      'This wasn’t just another academic year. It was mornings that started too early, classrooms that got too loud, games that lasted longer than planned, and a hundred small moments nobody thought they’d remember.',
-      'Twelve years of tiffin boxes, borrowed notebooks, and corridor laughter are turning into memories, and we didn’t want them to fade into a group chat that slowly goes quiet.',
-      'So we made this: a small magazine of us. Our faces, our stories, our campus, and everything we created between the bells.',
-    ],
-    signOff: 'JNV Varanasi, with love',
-  },
-  // Shown only if the database is empty or offline. Initials cards, never stock photos of strangers.
-  peopleFallback: [
-    { id: '1', name: 'Aarav Sharma', role: 'School Captain', roll_no: 1, house: 'Shivalik', quote: 'lead by example' },
-    { id: '2', name: 'Neha Verma', role: 'Sports Secretary', roll_no: 3, house: 'Nilgiri', quote: 'leave it on the field' },
-    { id: '3', name: 'Vikram R.', role: 'Cultural Secretary', roll_no: 4, house: 'Udaygiri', quote: 'art speaks' },
-    { id: '4', name: 'Ishita M.', role: 'Class XII', roll_no: 5, house: 'Aravali', quote: 'five more minutes' },
-  ],
-  stories: [
-    { id: 1, title: 'The Quiet Before the Bell', category: 'Campus Life', author: 'Ananya S., Class XI', excerpt: 'At 5:30 AM, before the PT whistle blows, the campus belongs to the fog and the early risers.', image: IMG('photo-1503676260728-1c00da094a0b'), colorClass: 'c6' },
-    { id: 2, title: 'Mess Duty Memoirs', category: 'Hostel Stories', author: 'Rahul M., Class XII', excerpt: 'Serving hundreds of students teaches you more about management than any textbook ever could.', image: IMG('photo-1555939594-58d7cb561ad1'), colorClass: 'c5' },
-    { id: 3, title: 'Beyond the Whiteboard', category: 'Academics', author: 'Priya V., Class X', excerpt: 'When the syllabus ends, the real learning begins. A look at our late-night study circles.', image: IMG('photo-1497633762265-9d179a990aa6'), colorClass: 'c2' },
-  ],
-  photos: [
-    { caption: 'the last assembly', image: IMG('photo-1497633762265-9d179a990aa6'), color: 'c6' },
-    { caption: 'mess, 7:15 sharp', image: IMG('photo-1555939594-58d7cb561ad1'), color: 'c5' },
-    { caption: 'evening games', color: 'c3' },
-    { caption: 'hostel corridor', color: 'c4' },
-    { caption: 'the back bench', color: 'c2' },
-  ],
-  creativeWorks: [
-    { category: 'Poem', title: 'The Last Bell', excerpt: '“The bell still rings inside my head, long after the corridors have emptied.”', author: 'JNV Student' },
-    { category: 'Short story', title: 'The Missing Spoon', excerpt: '“In a hostel of five hundred residents, every steel spoon has a secret life of its own.”', author: 'JNV Student' },
-    { category: 'Illustration', title: 'Courtyard at Dusk', excerpt: 'Pencil and watercolour, sketched between evening games and night prep.', author: 'JNV Student', artColor: 'c5' },
-    { category: 'Essay', title: 'On Sharing a Room with Fifty People', excerpt: '“You can live with five hundred people and somehow still lose your own toothpaste.”', author: 'JNV Student' },
-  ],
-};
-
-const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
-const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
+const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
 const getPhotoUrl = (p) => {
   const u = p?.image_url || p?.photo_url || p?.avatar_url || p?.photo || p?.image;
   return typeof u === 'string' && u.trim() !== '' ? u.trim() : null;
 };
 
-const getRollNumber = (p) => {
-  const r = p?.roll_no ?? p?.roll ?? p?.rollNo ?? p?.roll_number ?? p?.rollnumber;
+const getRoll = (p) => {
+  const r = p?.roll_no ?? p?.roll ?? p?.rollNo ?? p?.roll_number;
   if (r === null || r === undefined || String(r).trim() === '') return null;
   const n = Number(r);
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(r).trim();
 };
 
-const getStudentSlug = (p) => String(p?.id || p?.name || '').trim();
+const getInitials = (name) => {
+  const parts = clean(name).split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
 
-const sortStudents = (list) =>
-  [...list].sort((a, b) => {
-    const pa = getPhotoUrl(a) ? 1 : 0;
-    const pb = getPhotoUrl(b) ? 1 : 0;
-    if (pa !== pb) return pb - pa; // photos first
-    return (a?.name || '').trim().localeCompare((b?.name || '').trim(), undefined, { sensitivity: 'base' });
-  });
+const parseInstagram = (raw) => {
+  const s = clean(raw);
+  if (!s) return null;
+  const handle = s
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+    .replace(/^(www\.)?instagram\.com\//i, '')
+    .replace(/^@+/, '')
+    .replace(/\/+$/, '')
+    .split('?')[0]
+    .trim();
+  if (!handle) return null;
+  return { handle: `@${handle}`, url: `https://instagram.com/${encodeURIComponent(handle)}` };
+};
 
-const tagline = (p) => p.quote || p.favourite_quote || 'batch of 2025–26';
+const splitItems = (raw, allowSlash = false) => {
+  const s = clean(raw).replace(/,+$/, '');
+  if (!s) return [];
+  const pattern = allowSlash ? /[,/](?![^()]*\))/ : /,(?![^()]*\))/;
+  return s
+    .split(pattern)
+    .map((x) => x.trim())
+    .filter(Boolean);
+};
 
-function Photo({ person, w }) {
-  const [bad, setBad] = useState(false);
-  const url = bad ? null : getPhotoUrl(person);
-  return url ? (
-    <img src={sized(url, w)} alt={person.name} loading="lazy" decoding="async" onError={() => setBad(true)} />
-  ) : (
-    <b>{(person.name || '?').charAt(0).toUpperCase()}</b>
-  );
-}
+const splitAchievements = (raw) => {
+  const s = clean(raw);
+  if (!s) return [];
+  if (s.includes(',')) return splitItems(s);
+  if (/\s+and\s+/i.test(s) && s.length < 70) {
+    return s.split(/\s+and\s+/i).map((x) => x.trim()).filter(Boolean);
+  }
+  return [s];
+};
 
-function StudentCard({ person, index, onSelect }) {
-  const roll = getRollNumber(person);
-  const sub =
-    [person.role || (person.class ? `Class ${person.class}` : ''), roll ? `Roll ${roll}` : ''].filter(Boolean).join(', ') ||
-    'JNV Varanasi';
-  const slug = encodeURIComponent(getStudentSlug(person));
-  return (
-    <a
-      className="id"
-      href={`#profile/${slug}`}
-      onClick={(e) => {
-        e.preventDefault();
-        onSelect(person);
-      }}
-    >
-      <i className="slot" />
-      <div className={`ph ${badgeColors[index % badgeColors.length]}`}><Photo person={person} w={400} /></div>
-      <strong>{person.name}</strong>
-      <small>{sub}</small>
-      <em>{tagline(person)}</em>
-    </a>
-  );
-}
+const hashSeed = (str) => {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h;
+};
 
-const Skeletons = ({ n }) =>
-  Array.from({ length: n }, (_, i) => (
-    <div className="id sk" key={i} aria-hidden="true">
-      <i className="slot" /><div className="blk" /><i className="l" /><i className="l s" />
-    </div>
-  ));
+const fmtTime = (sec) => {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+};
 
-export default function App() {
-  const m = siteData.meta;
-  const [peopleData, setPeopleData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
-  const [toast, setToast] = useState('');
-  const [toastOn, setToastOn] = useState(false);
-  const [returnHash, setReturnHash] = useState('people');
-  const wallRef = useRef(null);
+export default function StudentProfile({ person, index, total, theme, onToggleTheme, onBack, onStep }) {
+  const canvasRef = useRef(null);
+  const avatarRef = useRef(null);
+  const termRef = useRef(null);
 
-  const [theme, setTheme] = useState(() => {
-    try { const s = localStorage.getItem('theme'); if (s) return s; } catch {}
-    return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  });
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem('theme', theme); } catch {}
-  }, [theme]);
+  const [progress, setProgress] = useState(0);
+  const [imgFailed, setImgFailed] = useState(false);
+  const [pfpOpen, setPfpOpen] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const [typedDream, setTypedDream] = useState('');
+  const [termVisible, setTermVisible] = useState(false);
 
-  // Hash router: #profile/<id> opens the full cosmic profile page; #people opens directory; otherwise Home.
-  const readHash = () => window.location.hash.replace(/^#\/?/, '');
-  const [hash, setHash] = useState(readHash);
-  useEffect(() => {
-    const f = () => setHash(readHash());
-    window.addEventListener('hashchange', f);
-    return () => window.removeEventListener('hashchange', f);
-  }, []);
+  // Song player state
+  const isRiyaSitaare =
+    clean(person.name).toLowerCase() === 'riya rai' &&
+    clean(person.favourite_song).toLowerCase().includes('sitaare');
+  const START_SEC = isRiyaSitaare ? 84 : 32;
+  const DEFAULT_DUR = isRiyaSitaare ? 206 : 214;
 
-  const isProfile = hash.startsWith('profile/');
-  const profileSlug = isProfile ? decodeURIComponent(hash.slice('profile/'.length)) : null;
-  const page = isProfile ? 'profile' : hash === 'people' ? 'people' : 'home';
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [songStatus, setSongStatus] = useState('');
+  const [songPos, setSongPos] = useState(START_SEC);
+  const [songDur, setSongDur] = useState(DEFAULT_DUR);
+  const ytPlayerRef = useRef(null);
+  const ytReadyRef = useRef(false);
+  const startedOnceRef = useRef(false);
 
-  useEffect(() => {
-    if (page === 'profile') return undefined;
-    if (page === 'people' || !hash || hash === 'top') { window.scrollTo({ top: 0 }); return undefined; }
-    const t = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' }), 30);
-    return () => clearTimeout(t);
-  }, [hash, page]);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data, error } = await supabase.from('student').select('*');
-        if (error) throw error;
-        setPeopleData(data && data.length ? data : siteData.peopleFallback);
-      } catch (err) {
-        console.error('Could not load students:', err);
-        setPeopleData(siteData.peopleFallback);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  const people = useMemo(() => sortStudents(peopleData), [peopleData]);
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return people;
-    return people.filter((p) =>
-      [p.name, p.role, p.class, p.section, p.house, getRollNumber(p)].some((v) =>
-        String(v || '').toLowerCase().includes(q)
-      )
-    );
-  }, [people, query]);
-
-  const activeList = returnHash === 'people' && query.trim() ? filtered : people;
-  const activeProfileIndex = useMemo(() => {
-    if (!profileSlug) return -1;
-    const idx = activeList.findIndex((p) => getStudentSlug(p) === profileSlug);
-    if (idx !== -1) return idx;
-    return people.findIndex((p) => getStudentSlug(p) === profileSlug);
-  }, [profileSlug, activeList, people]);
-
-  const activeProfileList =
-    profileSlug && activeList.some((p) => getStudentSlug(p) === profileSlug) ? activeList : people;
-  const activePerson = activeProfileIndex >= 0 ? activeProfileList[activeProfileIndex] : null;
-
-  useEffect(() => {
-    if (page === 'profile' && activePerson) {
-      document.title = `${activePerson.name} · Navodaya Profile`;
-    } else {
-      document.title = `${m.brand}: JNV Varanasi, Edition 2025–26`;
+  // Vibes reaction counts
+  const studentKey = clean(person.id || person.name || 'student');
+  const defaultVibes = useMemo(() => {
+    if (clean(person.name).toLowerCase() === 'riya rai') {
+      return { heart: 55, sparkle: 33, rocket: 17, noodle: 23 };
     }
-    if (!document.querySelector(`link[href="${FONTS}"]`)) {
+    const h = hashSeed(studentKey);
+    return {
+      heart: 18 + (h % 45),
+      sparkle: 12 + ((h >> 3) % 34),
+      rocket: 7 + ((h >> 6) % 22),
+      noodle: 9 + ((h >> 9) % 26),
+    };
+  }, [person.name, studentKey]);
+
+  const [vibes, setVibes] = useState(defaultVibes);
+  const [poppedKey, setPoppedKey] = useState(null);
+
+  // Load Google Fonts for profile
+  useEffect(() => {
+    if (!document.querySelector(`link[href="${PROFILE_FONTS}"]`)) {
       const l = document.createElement('link');
       l.rel = 'stylesheet';
-      l.href = FONTS;
+      l.href = PROFILE_FONTS;
       document.head.appendChild(l);
     }
-  }, [page, activePerson, m.brand]);
-
-  const openProfile = useCallback((person, fromSection) => {
-    setReturnHash(fromSection);
-    window.location.hash = `profile/${encodeURIComponent(getStudentSlug(person))}`;
   }, []);
 
-  const closeProfile = useCallback(() => {
-    window.location.hash = returnHash || 'top';
-  }, [returnHash]);
-
-  const stepProfile = useCallback(
-    (dir) => {
-      if (!activeProfileList.length || activeProfileIndex < 0) return;
-      const nextIdx = (activeProfileIndex + dir + activeProfileList.length) % activeProfileList.length;
-      const nextPerson = activeProfileList[nextIdx];
-      window.location.hash = `profile/${encodeURIComponent(getStudentSlug(nextPerson))}`;
-    },
-    [activeProfileList, activeProfileIndex]
-  );
-
-  // Wall scribbles animation
+  // Reset per-student interactive states when switching classmates
   useEffect(() => {
-    const el = wallRef.current;
-    if (!el) return undefined;
-    if (!('IntersectionObserver' in window)) { el.classList.add('in'); return undefined; }
-    const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { el.classList.add('in'); io.disconnect(); } }, { threshold: 0.3 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [page]);
+    window.scrollTo({ top: 0 });
+    setImgFailed(false);
+    setPfpOpen(false);
+    setFlipped(false);
+    setTypedDream('');
+    setTermVisible(false);
+    setIsPlaying(false);
+    setSongPos(START_SEC);
+    setSongDur(DEFAULT_DUR);
+    setSongStatus(`Paused • ${clean(person.favourite_song)}`);
+    startedOnceRef.current = false;
 
+    try {
+      const saved = JSON.parse(localStorage.getItem(`jnv-vibes-${studentKey}`) || 'null');
+      setVibes(saved ? { ...defaultVibes, ...saved } : defaultVibes);
+    } catch {
+      setVibes(defaultVibes);
+    }
+  }, [studentKey, defaultVibes, person.favourite_song, START_SEC, DEFAULT_DUR]);
+
+  // Keyboard navigation (Escape closes lightbox or goes back; Left/Right switches student)
   useEffect(() => {
-    if (!toastOn) return undefined;
-    const t = setTimeout(() => setToastOn(false), 2400);
-    return () => clearTimeout(t);
-  }, [toastOn, toast]);
-  const say = (msg) => { setToast(msg); setToastOn(true); };
-  const soon = (what) => (e) => { e.preventDefault(); say(`The full ${what} page is coming soon`); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (pfpOpen) setPfpOpen(false);
+        else onBack();
+      } else if (!pfpOpen && total > 1) {
+        if (e.key === 'ArrowRight') onStep(1);
+        if (e.key === 'ArrowLeft') onStep(-1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pfpOpen, onBack, onStep, total]);
 
-  // Render the full-screen cosmic student profile page when #profile/<id> is active
-  if (page === 'profile' && activePerson) {
-    return (
-      <StudentProfile
-        person={activePerson}
-        index={activeProfileIndex}
-        total={activeProfileList.length}
-        theme={theme}
-        onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        onBack={closeProfile}
-        onStep={stepProfile}
-      />
+  // Body scroll lock when full-size photo modal is open
+  useEffect(() => {
+    document.body.style.overflow = pfpOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [pfpOpen]);
+
+  // Scroll progress bar
+  useEffect(() => {
+    const onScroll = () => {
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      setProgress(Math.min(100, Math.max(0, (window.scrollY / max) * 100)));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Twinkling starfield canvas
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return undefined;
+    const cx = cv.getContext('2d');
+    let W = 0;
+    let H = 0;
+    let stars = [];
+    let raf = 0;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const resize = () => {
+      const d = window.devicePixelRatio || 1;
+      W = cv.width = window.innerWidth * d;
+      H = cv.height = window.innerHeight * d;
+      stars = Array.from({ length: 70 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: (Math.random() * 1.4 + 0.4) * d,
+        p: Math.random() * 6.283,
+        s: Math.random() * 0.02 + 0.005,
+      }));
+    };
+
+    const draw = (t) => {
+      cx.clearRect(0, 0, W, H);
+      const starRgb = theme === 'dark' ? '255,255,255' : '124,100,220';
+      for (const s of stars) {
+        const a = 0.25 + 0.75 * Math.abs(Math.sin(s.p + t * s.s * 0.06));
+        cx.fillStyle = `rgba(${starRgb},${a * 0.85})`;
+        cx.beginPath();
+        cx.arc(s.x, s.y, s.r, 0, 6.283);
+        cx.fill();
+      }
+      if (!reduced) raf = requestAnimationFrame(draw);
+    };
+
+    resize();
+    window.addEventListener('resize', resize);
+    raf = requestAnimationFrame(draw);
+    return () => {
+      window.removeEventListener('resize', resize);
+      cancelAnimationFrame(raf);
+    };
+  }, [theme]);
+
+  // Scroll reveal for .rv blocks + terminal trigger
+  useEffect(() => {
+    const nodes = document.querySelectorAll('.sp-page .rv');
+    if (!('IntersectionObserver' in window)) {
+      nodes.forEach((el) => el.classList.add('in'));
+      setTermVisible(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((en) => {
+          if (en.isIntersecting) {
+            en.target.classList.add('in');
+            if (en.target === termRef.current) setTermVisible(true);
+            io.unobserve(en.target);
+          }
+        });
+      },
+      { threshold: 0.12 }
     );
-  }
+    nodes.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [studentKey]);
 
-  const [feature, ...minis] = siteData.stories;
-  const navLink = ([label, href, pg]) => (
-    <a key={label} href={href} className={pg && pg === page ? 'on' : ''}>{label}</a>
-  );
+  // Terminal typewriter effect
+  const dreamText = clean(person.future_goal) || 'Making my mark in the world';
+  useEffect(() => {
+    if (!termVisible) return undefined;
+    let idx = 0;
+    let timer = 0;
+    const step = () => {
+      if (idx <= dreamText.length) {
+        setTypedDream(dreamText.slice(0, idx++));
+        timer = window.setTimeout(step, 70);
+      }
+    };
+    step();
+    return () => clearTimeout(timer);
+  }, [termVisible, dreamText]);
+
+  // YouTube IFrame setup for Riya's Sitaare track
+  useEffect(() => {
+    if (!isRiyaSitaare) return undefined;
+    const VIDEO_ID = 'nDjloeIB3Pc';
+
+    const initPlayer = () => {
+      if (!window.YT || !window.YT.Player || !document.getElementById('sp-yt-player')) return;
+      ytPlayerRef.current = new window.YT.Player('sp-yt-player', {
+        videoId: VIDEO_ID,
+        playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, playsinline: 1, start: START_SEC },
+        events: {
+          onReady: () => {
+            ytReadyRef.current = true;
+            const d = ytPlayerRef.current.getDuration();
+            if (d > 0) setSongDur(d);
+          },
+          onStateChange: (e) => {
+            if (e.data === window.YT.PlayerState.PLAYING) {
+              setIsPlaying(true);
+              setSongStatus('Playing • Sitaare');
+            } else if (e.data === window.YT.PlayerState.PAUSED) {
+              setIsPlaying(false);
+              setSongStatus('Paused • Sitaare');
+            } else if (e.data === window.YT.PlayerState.BUFFERING) {
+              setSongStatus('Loading… • Sitaare');
+            } else if (e.data === window.YT.PlayerState.ENDED) {
+              setIsPlaying(false);
+              setSongPos(START_SEC);
+              setSongStatus('Paused • Sitaare');
+            }
+          },
+          onError: () => {
+            setIsPlaying(false);
+            setSongStatus('YouTube unavailable');
+          },
+        },
+      });
+    };
+
+    if (window.YT && window.YT.Player) {
+      initPlayer();
+    } else {
+      window.onYouTubeIframeAPIReady = initPlayer;
+      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+    }
+
+    return () => {
+      try { ytPlayerRef.current?.destroy?.(); } catch {}
+      ytPlayerRef.current = null;
+      ytReadyRef.current = false;
+    };
+  }, [isRiyaSitaare, START_SEC]);
+
+  // Song progress ticker
+  useEffect(() => {
+    if (!isPlaying) return undefined;
+    const id = window.setInterval(() => {
+      if (isRiyaSitaare && ytReadyRef.current && ytPlayerRef.current?.getCurrentTime) {
+        setSongPos(ytPlayerRef.current.getCurrentTime());
+        const d = ytPlayerRef.current.getDuration();
+        if (d > 0) setSongDur(d);
+      } else {
+        setSongPos((prev) => (prev + 0.25 >= songDur ? 0 : prev + 0.25));
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [isPlaying, isRiyaSitaare, songDur]);
+
+  const handleTogglePlay = () => {
+    const title = clean(person.favourite_song);
+    if (isRiyaSitaare && ytReadyRef.current && ytPlayerRef.current) {
+      const st = ytPlayerRef.current.getPlayerState();
+      if (st === window.YT.PlayerState.PLAYING) {
+        ytPlayerRef.current.pauseVideo();
+      } else {
+        if (!startedOnceRef.current) {
+          startedOnceRef.current = true;
+          ytPlayerRef.current.seekTo(START_SEC, true);
+        }
+        ytPlayerRef.current.playVideo();
+      }
+      return;
+    }
+    setIsPlaying((prev) => {
+      const next = !prev;
+      setSongStatus(`${next ? 'Playing' : 'Paused'} • ${title}`);
+      return next;
+    });
+  };
+
+  const handleTrackSeek = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    const target = ratio * songDur;
+    setSongPos(target);
+    if (isRiyaSitaare && ytReadyRef.current && ytPlayerRef.current) {
+      startedOnceRef.current = true;
+      ytPlayerRef.current.seekTo(target, true);
+      ytPlayerRef.current.playVideo();
+    } else {
+      setIsPlaying(true);
+      setSongStatus(`Playing • ${clean(person.favourite_song)}`);
+    }
+  };
+
+  const handleAvatarTap = () => {
+    const av = avatarRef.current;
+    if (av) {
+      for (let i = 0; i < 12; i++) {
+        const s = document.createElement('span');
+        s.className = 'sp-spark';
+        s.textContent = ['✨', '🤍', '💙'][i % 3];
+        av.appendChild(s);
+        const a = (i / 12) * 6.283;
+        const d = 70 + Math.random() * 50;
+        s.animate(
+          [
+            { transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 },
+            { transform: `translate(calc(-50% + ${Math.cos(a) * d}px),calc(-50% + ${Math.sin(a) * d}px)) scale(1.2)`, opacity: 0 },
+          ],
+          { duration: 900, easing: 'ease-out' }
+        ).onfinish = () => s.remove();
+      }
+    }
+    if (photoUrl && !imgFailed) {
+      setPfpOpen(true);
+    }
+  };
+
+  const handleVibeClick = (e, key, emoji) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const cx0 = rect.left + rect.width / 2;
+    const cy0 = rect.top + rect.height / 2;
+    const pool = [emoji, '✨', '⭐', '✦', emoji];
+
+    for (let i = 0; i < 16; i++) {
+      const p = document.createElement('span');
+      p.className = 'sp-particle';
+      p.textContent = pool[i % pool.length];
+      p.style.left = `${cx0}px`;
+      p.style.top = `${cy0}px`;
+      document.body.appendChild(p);
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const dist = 90 + Math.random() * 150;
+      const dx = Math.cos(angle) * dist + (Math.random() - 0.5) * 60;
+      const dy = Math.sin(angle) * dist - 30;
+      const rot = (Math.random() - 0.5) * 80;
+      p.animate(
+        [
+          { transform: 'translate(-50%,-50%) scale(.4) rotate(0deg)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(1.25) rotate(${rot}deg)`, opacity: 0 },
+        ],
+        { duration: 950 + Math.random() * 450, easing: 'cubic-bezier(.16,.84,.44,1)' }
+      ).onfinish = () => p.remove();
+    }
+
+    setPoppedKey(key);
+    window.setTimeout(() => setPoppedKey(null), 260);
+    setVibes((prev) => {
+      const next = { ...prev, [key]: (prev[key] || 0) + 1 };
+      try { localStorage.setItem(`jnv-vibes-${studentKey}`, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  // Extract & format student fields
+  const fullName = clean(person.name) || 'Navodayan';
+  const firstName = fullName.split(/\s+/)[0];
+  const photoUrl = getPhotoUrl(person);
+  const cls = clean(person.class);
+  const section = clean(person.section);
+  const roll = getRoll(person);
+  const house = clean(person.house);
+  const insta = parseInstagram(person.instagram);
+
+  const bioLines = clean(person.bio)
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const achievements = splitAchievements(person.achievements);
+  const subjects = splitItems(person.favourite_subject, true);
+  const futureGoal = clean(person.future_goal);
+  const hobbies = splitItems(person.hobbies);
+  const interests = splitItems(person.interests);
+
+  const favBook = clean(person.favourite_book);
+  const favMovie = clean(person.favourite_movie);
+  const favSong = clean(person.favourite_song);
+  const favQuote = clean(person.favourite_quote).replace(/^[“"]|[”"]$/g, '');
+  const hiddenTalent = clean(person.hidden_talent);
+
+  const navMeans = clean(person.navodaya_means);
+  const jnvMemory = clean(person.favourite_jnv_memory);
+  const memoryChips = jnvMemory && jnvMemory.includes(',') && jnvMemory.length < 95 ? splitItems(jnvMemory) : [];
+  const willMiss = clean(person.what_i_will_miss);
+  const favTeacher = clean(person.favourite_teacher);
+  const favTeacherReason = clean(person.favourite_teacher_reason);
+  const jnvChanged = clean(person.how_jnv_changed_me);
+
+  const extraTitle = clean(person.anything_else);
+  const extraBrief = clean(person.anything_else_brief);
+
+  const hasAcademics = achievements.length > 0 || subjects.length > 0 || Boolean(futureGoal);
+  const hasInterests = hobbies.length > 0 || interests.length > 0;
+  const hasFavTiles = Boolean(favBook || favMovie || favSong);
+  const hasFavourites = hasFavTiles || Boolean(favQuote || hiddenTalent);
+  const hasDiaries = Boolean(navMeans || jnvMemory || willMiss || favTeacher || jnvChanged);
+
+  let secCounter = 0;
+  const nextSecNum = () => String(++secCounter).padStart(2, '0');
+
+  const kicker = [
+    'JNV',
+    cls ? `Class ${cls}` : '',
+    house ? `${house} House` : section,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const songYoutubeQuery = encodeURIComponent(`${favSong} song`);
 
   return (
-    <div id="top" className="app">
-      <header className="bar">
-        <div className="wrap">
-          <a className="brand" href="#top">{m.brand}</a>
-          <nav aria-label="Main">{links.slice(1).map(navLink)}</nav>
-          <button
-            className="theme"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-          >
-            {theme === 'dark' ? '☀' : '☾'}
-          </button>
-        </div>
-      </header>
+    <div className="sp-page" data-sp-theme={theme}>
+      <i className="sp-pg" style={{ width: `${progress}%` }} />
 
-      {page === 'people' ? (
-        <main className="wrap page">
-          <a href="#top" className="btn small">← Back to magazine</a>
-          <p className="note">{loading ? 'the whole batch' : `${people.length} faces, A to Z`}</p>
-          <h2>People</h2>
-          <p className="sub">Everyone who made these years. Tap any picture to open their full profile.</p>
-          <input
-            type="search"
-            className="search-bar"
-            placeholder="Search by name, roll number, house or class…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search students"
-          />
-          {loading ? (
-            <div className="people"><Skeletons n={6} /></div>
-          ) : filtered.length === 0 ? (
-            <p className="sub">No one by that name yet. Try a first name or a roll number.</p>
-          ) : (
-            <div className="people">
-              {filtered.map((p, i) => (
-                <StudentCard
-                  key={p.id || `${p.name}-${i}`}
-                  person={p}
-                  index={i}
-                  onSelect={(student) => openProfile(student, 'people')}
+      {/* Top Navigation Bar */}
+      <div className="sp-top-bar">
+        <button type="button" className="sp-pill-btn" onClick={onBack} aria-label="Back to magazine">
+          ← Back
+        </button>
+
+        {total > 1 && (
+          <div className="sp-switcher">
+            <button type="button" className="sp-step-btn" onClick={() => onStep(-1)} aria-label="Previous student">
+              ‹
+            </button>
+            <span>{index + 1} / {total}</span>
+            <button type="button" className="sp-step-btn" onClick={() => onStep(1)} aria-label="Next student">
+              ›
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="sp-tg"
+          onClick={onToggleTheme}
+          aria-label="Switch day and night theme"
+        >
+          {theme === 'dark' ? '☀️' : '🌙'}
+        </button>
+      </div>
+
+      <canvas ref={canvasRef} className="sp-sky" />
+      <div className="sp-orb sp-o1" />
+      <div className="sp-orb sp-o2" />
+
+      <main className="sp-main">
+        {/* Hero */}
+        <header className="sp-hero">
+          <div
+            ref={avatarRef}
+            className="sp-av"
+            role="button"
+            tabIndex={0}
+            title={photoUrl && !imgFailed ? 'Tap to view photo ✨' : 'Tap for sparkles ✨'}
+            aria-label={`Tap to interact with ${fullName}'s avatar`}
+            onClick={handleAvatarTap}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleAvatarTap();
+              }
+            }}
+          >
+            <div className="sp-orbit"><i /></div>
+            <div className="sp-ring" />
+            <div className="sp-face">
+              <span>{getInitials(fullName)}</span>
+              {photoUrl && !imgFailed && (
+                <img
+                  src={photoUrl}
+                  alt={fullName}
+                  onError={() => setImgFailed(true)}
                 />
+              )}
+            </div>
+            <div className="sp-hb">🤍</div>
+          </div>
+
+          <p className="sp-kick">{kicker}</p>
+          <h1>{fullName}</h1>
+
+          {insta && (
+            <a className="sp-ig" href={insta.url} target="_blank" rel="noopener noreferrer">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r=".7" fill="currentColor" />
+              </svg>
+              {insta.handle}
+            </a>
+          )}
+
+          <p className="sp-cue">scroll ↓</p>
+        </header>
+
+        {/* 01: Intro & Academic Identity Grid */}
+        <section className="rv">
+          <h2><b>{nextSecNum()}</b>Hello, I’m {firstName}</h2>
+
+          {bioLines.length > 0 && (
+            <div className="sp-card sp-bio">
+              <p className="sp-hand">{bioLines[0]}</p>
+              {bioLines.slice(1).map((line, idx) => (
+                <React.Fragment key={idx}>
+                  <p className="sp-sep">✦</p>
+                  <p className="sp-serif">{line}</p>
+                </React.Fragment>
               ))}
             </div>
           )}
-        </main>
-      ) : (
-        <main>
-          <section className="hero">
-            <div className="cover ph c1">
-              {m.cover && <img src={sized(m.cover, 1400)} alt="" onError={hide} />}
-              <span className="sticker">{m.sticker}</span>
-              <div className="in">
-                <p className="note">{m.note}</p>
-                <h1>
-                  {m.headline.map((line, i) => (
-                    <React.Fragment key={line}>{line}{i < m.headline.length - 1 && <br />}</React.Fragment>
-                  ))}
-                </h1>
-              </div>
-            </div>
-            <div className="wrap">
-              <p className="lede">{m.lede}</p>
-              <div className="cta">
-                <a className="btn solid" href="#people">Meet the batch</a>
-                <a className="btn" href="#note">Read our note</a>
-              </div>
-              <ul className="toc" aria-label="Inside this issue">
-                {siteData.contents.map((c) => (
-                  <li key={c.to}><a href={`#${c.to}`}><b>{c.p}</b>{c.t}</a></li>
-                ))}
-              </ul>
-              <div className="wall" ref={wallRef} aria-label="Last-day messages and Navodayan memories">
-                {siteData.wallScribbles.map((s, i) => (
-                  <span key={s.text} style={{ '--c': s.color, '--r': s.rotate, '--i': i, ...(s.size ? { fontSize: s.size } : {}) }}>
-                    {s.text}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </section>
 
-          <section id="note" className="band">
-            <div className="wrap">
-              <h2>A note from us</h2>
-              <p className="sub">Written by all of us, on the last page of the year.</p>
-              <article className="paper">
-                <p className="hand">{siteData.intro.greeting}</p>
-                {siteData.intro.paragraphs.map((t) => <p key={t}>{t}</p>)}
-                <p className="hand">{siteData.intro.signOff}</p>
-              </article>
+          <div className="sp-grid">
+            <div className="sp-card sp-tile">
+              <em>🎓</em>
+              <small>Class</small>
+              <strong>{cls || '12'}</strong>
             </div>
-          </section>
+            <div className="sp-card sp-tile">
+              <em>∑</em>
+              <small>Section</small>
+              <strong>{section || '—'}</strong>
+            </div>
+            <div className="sp-card sp-tile">
+              <em>🔖</em>
+              <small>Roll No.</small>
+              <strong>{roll || '—'}</strong>
+            </div>
+            <div className="sp-card sp-tile">
+              <em>🏔️</em>
+              <small>House</small>
+              <strong>{house || 'JNV'}</strong>
+            </div>
+          </div>
+        </section>
 
-          <section id="people-preview" className="sec">
-            <div className="wrap">
-              <h2>People</h2>
-              <p className="sub">The faces behind the batch. Swipe, then tap any photo to open their profile.</p>
-              <div className="row">
-                {loading ? (
-                  <Skeletons n={4} />
-                ) : (
-                  people.slice(0, 8).map((p, i) => (
-                    <StudentCard
-                      key={p.id || `${p.name}-${i}`}
-                      person={p}
-                      index={i}
-                      onSelect={(student) => openProfile(student, 'people-preview')}
-                    />
-                  ))
+        {/* 02: Academics & Dreams */}
+        {hasAcademics && (
+          <section className="rv">
+            <h2><b>{nextSecNum()}</b>Academics &amp; Dreams</h2>
+
+            {(achievements.length > 0 || subjects.length > 0) && (
+              <div className="sp-card">
+                {achievements.length > 0 && (
+                  <>
+                    <span className="sp-lb">Achievements</span>
+                    <div className="sp-chips">
+                      {achievements.map((a, i) => (
+                        <span className="sp-chip sp-gold" key={i}>🏆 {a}</span>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {subjects.length > 0 && (
+                  <>
+                    <span className="sp-lb" style={achievements.length > 0 ? { marginTop: 16 } : undefined}>
+                      Favourite subjects
+                    </span>
+                    <div className="sp-chips">
+                      {subjects.map((s, i) => (
+                        <span className="sp-chip" key={i}>📚 {s}</span>
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
-              <div className="more">
-                <a className="btn" href="#people">View all people{loading ? '' : ` (${people.length})`}</a>
-              </div>
-            </div>
-          </section>
+            )}
 
-          <section id="stories" className="sec">
-            <div className="wrap">
-              <h2>Stories</h2>
-              <p className="sub">Moments from between the bells, told by us.</p>
-              <a className="feature" href="#stories" onClick={soon('story')}>
-                <div className={`ph ${feature.colorClass}`}>
-                  <img src={sized(feature.image, 800)} alt="" loading="lazy" onError={hide} />
+            {futureGoal && (
+              <div className="sp-cosmic-card sp-goal-card">
+                <svg className="sp-goal-bg" viewBox="0 0 140 120" fill="none" aria-hidden="true">
+                  <circle cx="105" cy="42" r="24" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" opacity=".35" />
+                  <circle cx="105" cy="42" r="4.5" fill="currentColor" opacity=".35" />
+                  <circle cx="76" cy="70" r="2.5" fill="currentColor" opacity=".3" />
+                  <circle cx="44" cy="102" r="3.5" fill="currentColor" opacity=".3" />
+                  <line x1="44" y1="102" x2="105" y2="42" stroke="currentColor" strokeWidth="1" opacity=".28" />
+                </svg>
+                <div className="sp-goal-top">
+                  <span className="sp-goal-pill"><i />FUTURE GOAL</span>
+                  <span className="sp-goal-code">&lt;dream.build /&gt;</span>
                 </div>
-                <div className="fb">
-                  <span className="chip">{feature.category}</span>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.excerpt}</p>
-                  <span className="by">{feature.author}</span>
+                <h3 className="sp-goal-title">{futureGoal}</h3>
+                <p className="sp-goal-desc">Turning Navodaya grit, curiosity, and ambition into reality.</p>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Code Terminal Card */}
+        {(futureGoal || subjects.length > 0) && (
+          <div className="sp-term rv" ref={termRef}>
+            <div className="sp-bar">
+              <i style={{ background: '#ff5f57' }} />
+              <i style={{ background: '#febc2e' }} />
+              <i style={{ background: '#28c840' }} />
+            </div>
+            <pre>
+              <span className="k">const</span> {firstName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'student'} = {'{\n'}
+              {'  '}dream: <span className="s">"{typedDream}<span className="sp-cur" />"</span>,{'\n'}
+              {subjects.length > 0 && (
+                <>
+                  {'  '}subjects: [{subjects.map((s, i) => (
+                    <React.Fragment key={i}>
+                      <span className="s">"{s}"</span>{i < subjects.length - 1 ? ', ' : ''}
+                    </React.Fragment>
+                  ))}],{'\n'}
+                </>
+              )}
+              {'  '}batch: <span className="s">"JNV Varanasi 2025–26 ✨"</span>{'\n'}
+              {'}'};
+            </pre>
+          </div>
+        )}
+
+        {/* 03: Interests */}
+        {hasInterests && (
+          <section className="rv">
+            <h2><b>{nextSecNum()}</b>Interests</h2>
+            <div className="sp-card">
+              {hobbies.length > 0 && (
+                <>
+                  <span className="sp-lb">Hobbies</span>
+                  <div className="sp-chips">
+                    {hobbies.map((h, i) => (
+                      <span className="sp-chip" key={i}>✨ {h}</span>
+                    ))}
+                  </div>
+                </>
+              )}
+              {interests.length > 0 && (
+                <>
+                  <span className="sp-lb" style={hobbies.length > 0 ? { marginTop: 16 } : undefined}>
+                    Interests
+                  </span>
+                  <div className="sp-chips">
+                    {interests.map((item, i) => (
+                      <span className="sp-chip" key={i}>🪐 {item}</span>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* 04: Favourites */}
+        {hasFavourites && (
+          <section className="rv">
+            <h2><b>{nextSecNum()}</b>Favourites</h2>
+
+            {hasFavTiles && (
+              <div
+                className="sp-fav"
+                style={{
+                  gridTemplateColumns: `repeat(${[favBook, favMovie, favSong].filter(Boolean).length}, 1fr)`,
+                }}
+              >
+                {favBook && (
+                  <div className="sp-card sp-tile">
+                    <em>📕</em>
+                    <small>Book</small>
+                    <strong>{favBook}</strong>
+                  </div>
+                )}
+                {favMovie && (
+                  <div className="sp-card sp-tile">
+                    <em>🎞️</em>
+                    <small>Movie</small>
+                    <strong>{favMovie}</strong>
+                  </div>
+                )}
+                {favSong && (
+                  <div className="sp-card sp-tile">
+                    <em>🎵</em>
+                    <small>Song</small>
+                    <strong>{favSong}</strong>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Cosmic Song Player Card */}
+            {favSong && (
+              <div className={`sp-cosmic-card sp-song-card ${isPlaying ? 'playing' : ''}`}>
+                <div className="sp-song-main">
+                  <div className="sp-song-art"><div className="sp-song-art-in">✨</div></div>
+                  <div className="sp-song-info">
+                    <div className="sp-song-eyebrow">ON REPEAT • FAV SONG</div>
+                    <div className="sp-song-title">{favSong}</div>
+                    <div className="sp-song-sub">
+                      {songStatus || `Paused • ${favSong}`}
+                      {!isRiyaSitaare && (
+                        <>
+                          {' · '}
+                          <a
+                            href={`https://www.youtube.com/results?search_query=${songYoutubeQuery}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Listen ↗
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="sp-song-ctrl">
+                    <div className="sp-eq" aria-hidden="true"><span /><span /><span /><span /></div>
+                    <button
+                      className="sp-play-btn"
+                      type="button"
+                      onClick={handleTogglePlay}
+                      aria-label={`Play or pause ${favSong}`}
+                    >
+                      {isPlaying ? (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z" />
+                        </svg>
+                      ) : (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M8 5.5v13l11-6.5z" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </a>
-              <div className="minis">
-                {minis.map((s) => (
-                  <a className="mini" key={s.id} href="#stories" onClick={soon('story')}>
-                    <div className={`ph ${s.colorClass}`}>
-                      <img src={sized(s.image, 300)} alt="" loading="lazy" onError={hide} />
-                    </div>
-                    <div>
-                      <span className="chip">{s.category}</span>
-                      <h3>{s.title}</h3>
-                      <span className="by">{s.author}</span>
-                    </div>
-                  </a>
-                ))}
+                <div className="sp-song-bar-row">
+                  <span className="sp-song-time">{fmtTime(songPos)}</span>
+                  <div
+                    className="sp-song-track"
+                    role="slider"
+                    aria-label="Song progress"
+                    aria-valuenow={Math.round(songPos)}
+                    tabIndex={0}
+                    onClick={handleTrackSeek}
+                  >
+                    <div
+                      className="sp-song-fill"
+                      style={{ width: `${Math.min(100, Math.max(0, (songPos / Math.max(1, songDur)) * 100))}%` }}
+                    />
+                  </div>
+                  <span className="sp-song-time tot">{fmtTime(songDur)}</span>
+                </div>
+                {isRiyaSitaare && (
+                  <div className="sp-yt-hidden"><div id="sp-yt-player" /></div>
+                )}
               </div>
-            </div>
-          </section>
+            )}
 
-          <section id="photos" className="sec">
-            <div className="wrap">
-              <h2>Photos</h2>
-              <p className="sub">Campus corners and small moments we want to keep.</p>
-              <div className="snaps">
-                {siteData.photos.map((p) => (
-                  <a className="snap" key={p.caption} href="#photos" onClick={soon('photo')}>
-                    <div className={`ph ${p.color}`}>
-                      {p.image && <img src={sized(p.image, 600)} alt={p.caption} loading="lazy" onError={hide} />}
-                    </div>
-                    <span>{p.caption}</span>
-                  </a>
-                ))}
+            {/* Blooming Quote Card */}
+            {favQuote && (
+              <div className="sp-card sp-bloom rv">
+                <div className="sp-fl">🌸</div>
+                <p>“{favQuote}”</p>
+                <small>— favourite quote</small>
               </div>
-              <div className="more"><a className="btn" href="#photos" onClick={soon('photo gallery')}>View all photos</a></div>
-            </div>
-          </section>
+            )}
 
-          <section id="creative" className="sec">
-            <div className="wrap">
-              <h2>Creative work</h2>
-              <p className="sub">Poems, stories and sketches from the margins of our notebooks.</p>
-              <div className="works">
-                {siteData.creativeWorks.map((w) => (
-                  <a className="paper work" key={w.title} href="#creative" onClick={soon(w.category.toLowerCase())}>
-                    <span className="tab">{w.category}</span>
-                    {w.artColor && <div className={`ph art ${w.artColor}`} />}
-                    <h3>{w.title}</h3>
-                    <p>{w.excerpt}</p>
-                    <p className="hand">by {w.author}</p>
-                  </a>
-                ))}
-                <div className="submit">
-                  <b>Wrote, drew or made something?</b>
-                  <span>Send it in and it could be in the next issue.</span>
-                  {m.submitUrl ? (
-                    <a className="btn solid small" href={m.submitUrl} target="_blank" rel="noopener noreferrer">Send your piece</a>
+            {/* 3D Flip Hidden Talent Card */}
+            {hiddenTalent && (
+              <div
+                className={`sp-flip ${flipped ? 'on' : ''}`}
+                tabIndex={0}
+                role="button"
+                aria-label="Tap to reveal hidden talent"
+                onClick={() => setFlipped((f) => !f)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setFlipped((f) => !f);
+                  }
+                }}
+              >
+                <div className="sp-fi">
+                  <div className="sp-fr">
+                    🤫 Hidden talent?
+                    <small>tap to reveal</small>
+                  </div>
+                  <div className="sp-bk">{hiddenTalent}</div>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 05: Navodaya Diaries Timeline */}
+        {hasDiaries && (
+          <section className="rv">
+            <h2><b>{nextSecNum()}</b>Navodaya Diaries</h2>
+            <div className="sp-tl">
+              {navMeans && (
+                <div className="sp-card sp-it">
+                  <h3>What Navodaya means</h3>
+                  <p>{navMeans}</p>
+                </div>
+              )}
+
+              {jnvMemory && (
+                <div className="sp-card sp-it">
+                  <h3>Favourite JNV memory</h3>
+                  {memoryChips.length > 1 ? (
+                    <div className="sp-chips">
+                      {memoryChips.map((m, i) => (
+                        <span className="sp-chip" key={i}>✨ {m}</span>
+                      ))}
+                    </div>
                   ) : (
-                    <a className="btn solid small" href="#creative" onClick={(e) => { e.preventDefault(); say('Add your form link in siteData.meta.submitUrl'); }}>Send your piece</a>
+                    <p>{jnvMemory}</p>
                   )}
                 </div>
-              </div>
-              <div className="more"><a className="btn" href="#creative" onClick={soon('creative work')}>View all work</a></div>
+              )}
+
+              {willMiss && (
+                <div className="sp-card sp-it">
+                  <h3>What I’ll miss</h3>
+                  {willMiss.length <= 28 ? (
+                    <p className="sp-big">{willMiss}</p>
+                  ) : (
+                    <p>{willMiss}</p>
+                  )}
+                </div>
+              )}
+
+              {favTeacher && (
+                <div className="sp-card sp-it">
+                  <h3>Favourite teacher</h3>
+                  <p>{favTeacher}</p>
+                  {favTeacherReason && <p className="sp-mut">Why? {favTeacherReason}</p>}
+                </div>
+              )}
+
+              {jnvChanged && (
+                <div className="sp-card sp-it">
+                  <h3>How JNV changed me</h3>
+                  <p>{jnvChanged}</p>
+                </div>
+              )}
             </div>
           </section>
-        </main>
-      )}
+        )}
 
-      <footer className="foot">
-        <div className="wrap">
-          <p className="bye">{m.footerBye}</p>
-          <p className="sign">{m.footerSign}</p>
-          <nav aria-label="Footer">{links.slice(1).map(navLink)}</nav>
-          <p className="fine">{m.finePrint}</p>
+        {/* 06: Yearbook Wall Emoji Reactions */}
+        <section className="rv">
+          <div className="sp-cosmic-card sp-vibes-card">
+            <div className="sp-vibes-kick">{nextSecNum()} // YEARBOOK WALL</div>
+            <h3 className="sp-vibes-title">Send Vibes to {firstName}</h3>
+            <p className="sp-vibes-sub">Tap an emoji to shower starlight &amp; wishes</p>
+            <div className="sp-vibes-grid">
+              {[
+                { k: 'heart', em: '💙' },
+                { k: 'sparkle', em: '✨' },
+                { k: 'rocket', em: '🚀' },
+                { k: 'noodle', em: '🍜' },
+              ].map((btn) => (
+                <button
+                  key={btn.k}
+                  className={`sp-vibe-btn ${poppedKey === btn.k ? 'pop' : ''}`}
+                  type="button"
+                  data-k={btn.k}
+                  onClick={(e) => handleVibeClick(e, btn.k, btn.em)}
+                >
+                  <span className="sp-vibe-em">{btn.em}</span>
+                  <span className="sp-vibe-num">{vibes[btn.k]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* One More Thing Card */}
+        {(extraTitle || extraBrief) && (
+          <section className="rv">
+            <div className="sp-card sp-last">
+              <span className="sp-lb">One more thing…</span>
+              {extraTitle && <div className="sp-bas">{extraTitle}</div>}
+              {extraBrief && <p>{extraBrief}</p>}
+            </div>
+          </section>
+        )}
+
+        {/* Footer */}
+        <footer className="sp-footer">
+          {insta && (
+            <a
+              className="sp-ig sp-ig-foot"
+              href={insta.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${fullName} on Instagram`}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r=".7" fill="currentColor" />
+              </svg>
+              {insta.handle}
+            </a>
+          )}
+
+          <div>
+            Made with 🤍 for {fullName}
+            <br />
+            JNV memories, forever ✨
+          </div>
+
+          <div className="sp-foot-nav">
+            {total > 1 && (
+              <button type="button" className="sp-pill-btn" onClick={() => onStep(-1)}>
+                ← Prev
+              </button>
+            )}
+            <button type="button" className="sp-pill-btn" onClick={onBack}>
+              All Students
+            </button>
+            {total > 1 && (
+              <button type="button" className="sp-pill-btn" onClick={() => onStep(1)}>
+                Next →
+              </button>
+            )}
+          </div>
+        </footer>
+      </main>
+
+      {/* Full-Size Profile Picture Lightbox Modal */}
+      {photoUrl && !imgFailed && (
+        <div
+          className={`sp-pfp-modal ${pfpOpen ? 'open' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Full size profile picture of ${fullName}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPfpOpen(false);
+          }}
+        >
+          <button
+            className="sp-pfp-close"
+            type="button"
+            aria-label="Close full size photo"
+            onClick={() => setPfpOpen(false)}
+          >
+            ✕
+          </button>
+          <div className="sp-pfp-box">
+            <img className="sp-pfp-full" src={photoUrl} alt={`${fullName} full size`} />
+            <p className="sp-pfp-cap">
+              {fullName}{insta ? ` · ${insta.handle}` : house ? ` · ${house} House` : ''}
+            </p>
+          </div>
         </div>
-      </footer>
-
-      <nav className="dock" aria-label="Quick navigation">{links.map(navLink)}</nav>
-      <div className={`toast ${toastOn ? 'on' : ''}`} role="status" aria-live="polite">{toast}</div>
+      )}
     </div>
   );
 }
