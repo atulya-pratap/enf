@@ -175,4 +175,119 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
+  /* ---------- Top Bar Login Button & User PFP Menu ---------- */
+.bar-actions{display:flex;align-items:center;gap:10px}
+.login-btn{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 15px;border:2px solid var(--ink);border-radius:8px;background:var(--blue);color:var(--on-blue);font:700 .85rem/1 var(--sans);text-decoration:none;box-shadow:2px 2px 0 var(--ink);transition:transform .15s}
+.login-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+.login-btn.on{background:var(--red);color:#fff}
+
+.user-menu-wrap{position:relative}
+.pfp-btn{position:relative;display:grid;place-items:center;width:40px;height:40px;padding:0;overflow:hidden;border:2px solid var(--ink);border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--red));color:#fff;font:800 1rem/1 var(--sans);box-shadow:2px 2px 0 var(--ink)}
+.pfp-btn img{width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block}
+.pfp-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+
+.user-dropdown{position:absolute;right:0;top:calc(100% + 10px);z-index:40;width:230px;padding:8px;background:var(--card);border:2px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--ink);display:flex;flex-direction:column;gap:4px}
+.ud-head{padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.ud-head strong{display:block;font:800 .95rem/1.2 var(--sans)}
+.ud-head small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+.user-dropdown button{width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:transparent;font:600 .88rem/1.2 var(--sans)}
+.user-dropdown button:hover{background:var(--bg2)}
+.user-dropdown button.ud-out{color:var(--red);margin-top:2px;border-top:1px solid var(--line);border-radius:0 0 8px 8px}
+
+/* ---------- VIP Banner on Home ---------- */
+.vip-banner{margin-top:26px;padding:18px;border:2px solid var(--ink);border-radius:14px;background:var(--card);box-shadow:3px 3px 0 var(--ink);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.vip-banner.unlocked{border-color:var(--blue)}
+.vip-tag{display:inline-block;font:700 .72rem/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--red);margin-bottom:4px}
+.vip-banner strong{display:block;font:800 1.15rem/1.2 var(--sans)}
+.vip-banner p{margin:4px 0 0;color:var(--muted);font-size:.9rem}
+
+/* ---------- Student Login Page ---------- */
+.login-page{padding-top:22px}
+.login-page .btn.small{margin-bottom:22px}
+.login-card{position:relative;padding:34px 20px 26px;background:var(--card);border:2px solid var(--ink);border-radius:18px;box-shadow:4px 4px 0 var(--ink)}
+.login-card .sticker{top:-14px;left:20px}
+.login-form{display:grid;gap:16px}
+.field label{display:block;margin-bottom:7px;font:700 .82rem/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.login-input{margin:0 !important}
+
+.roster-pick{max-height:220px;overflow-y:auto;display:grid;gap:6px;padding:6px;background:var(--bg2);border:1px solid var(--line);border-radius:12px}
+.roster-hint{margin:12px;text-align:center;color:var(--muted);font-size:.9rem}
+.roster-item{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;border:1.5px solid transparent;border-radius:10px;background:var(--card);text-align:left}
+.roster-item:hover{border-color:var(--blue)}
+.roster-item.on{border-color:var(--blue);background:var(--bg)}
+.roster-em{font-size:1.35rem;line-height:1}
+.roster-meta{flex:1;min-width:0}
+.roster-meta strong{display:block;font:700 .95rem/1.2 var(--sans)}
+.roster-meta small{display:block;color:var(--muted);font-size:.78rem}
+.roster-check{font-weight:800;color:var(--blue)}
+
+.selected-banner{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:12px}
+.sel-av{width:46px;height:46px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--blue);color:var(--on-blue);font:800 1.2rem/1 var(--sans);flex-shrink:0}
+.sel-av img{width:100%;height:100%;object-fit:cover}
+.selected-banner strong{display:block;font:700 .95rem/1.2 var(--sans)}
+.selected-banner small{display:block;color:var(--muted);font-size:.82rem}
+
+.pass-wrap{position:relative;display:flex;align-items:center}
+.pass-wrap input{padding-right:74px}
+.pass-eye{position:absolute;right:10px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);font:700 .75rem/1 var(--sans)}
+.login-err{margin:0;padding:10px 14px;border-radius:8px;background:rgba(217,45,58,.14);border:1px solid var(--red);color:var(--red);font:600 .88rem/1.4 var(--sans)}
+.login-submit{width:100%;margin-top:4px}
+
+/* ---------- Exclusive Batch Vault ---------- */
+.vault-top-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:20px}
+.vault-hero{margin-bottom:24px}
+.vault-pass{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:18px;background:var(--card);border:2px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink)}
+.vault-av{width:64px;height:64px;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid var(--ink);background:var(--blue);color:var(--on-blue);font:800 1.6rem/1 var(--sans);flex-shrink:0}
+.vault-av img{width:100%;height:100%;object-fit:cover;object-position:center 20%}
+.vault-id{flex:1;min-width:200px}
+.vault-id h2{font-size:clamp(1.7rem,7vw,2.3rem);margin:6px 0 2px}
+.vault-id p{margin:0;color:var(--muted);font-size:.9rem}
+.gold-chip{background:rgba(255,225,77,.18);color:var(--ink);border:1px solid var(--line)}
+
+.vault-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:24px;scrollbar-width:none}
+.vault-tabs::-webkit-scrollbar{display:none}
+.vtab{flex:0 0 auto;min-height:42px;padding:0 15px;border:2px solid var(--ink);border-radius:10px;background:var(--card);font:700 .85rem/1 var(--sans);box-shadow:2px 2px 0 var(--ink)}
+.vtab.on{background:var(--blue);color:var(--on-blue)}
+
+.vault-sec h3{margin:0 0 4px;font:800 1.65rem/1.1 var(--sans);letter-spacing:-.03em}
+.vault-sec-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.house-pills{display:flex;flex-wrap:wrap;gap:6px}
+.hpill{padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);font:600 .78rem/1 var(--sans)}
+.hpill.on{background:var(--ink);color:var(--bg)}
+
+.confess-grid{display:grid;gap:28px;margin-top:16px}
+.confess-card{border-radius:10px}
+.confess-card h4{margin:0 0 8px;font:800 1.25rem/30px var(--sans)}
+.confess-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}
+.stat-box{padding:18px 14px;background:var(--card);border:2px solid var(--ink);border-radius:14px;box-shadow:3px 3px 0 var(--ink);text-align:center}
+.stat-box strong{display:block;font:800 clamp(1.5rem,6vw,2.1rem)/1.1 var(--sans);color:var(--blue)}
+.stat-box span{display:block;margin-top:6px;color:var(--muted);font:600 .82rem/1.2 var(--sans)}
+
+.house-breakdown{padding:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;display:grid;gap:14px}
+.house-breakdown h4{margin:0;font:800 1.1rem/1.2 var(--sans)}
+.hbar-lbl{display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:6px}
+.hbar-track{height:10px;border-radius:99px;background:var(--bg2);overflow:hidden}
+.hbar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--red))}
+
+.log-list{display:grid;gap:10px}
+.log-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.log-main strong{display:block;font:700 1rem/1.2 var(--sans)}
+.log-main small{display:block;color:var(--muted);font-size:.8rem;margin-top:2px}
+.log-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+.edit-form{display:grid;gap:16px;padding:20px;background:var(--card);border:2px solid var(--ink);border-radius:16px;box-shadow:3px 3px 0 var(--ink)}
+.edit-row{display:grid;gap:14px}
+@media(min-width:600px){.edit-row{grid-template-columns:1fr 1fr}}
+.edit-input{width:100%;padding:12px 14px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);font:500 .95rem/1.4 var(--sans)}
+
+/* ---------- Unlocked Story / Photo Reader Modal ---------- */
+.scrim{position:fixed;inset:0;z-index:50;background:rgba(5,7,18,.7);backdrop-filter:blur(4px)}
+.reader-modal{position:fixed;inset:5vh 16px auto;z-index:51;max-width:600px;max-height:90vh;margin:0 auto;overflow-y:auto;background:var(--card);border:2px solid var(--ink);border-radius:18px;box-shadow:6px 6px 0 var(--ink)}
+.reader-modal .x{position:absolute;top:12px;right:12px;z-index:3;display:grid;place-items:center;width:40px;height:40px;border:2px solid var(--ink);border-radius:8px;background:var(--card);font-size:1.5rem}
+.reader-img{aspect-ratio:16/10;width:100%}
+.reader-body{padding:22px}
+.reader-body h3{margin:10px 0 4px;font:800 1.7rem/1.1 var(--sans)}
+.reader-text{margin:16px 0 0;line-height:1.7;white-space:pre-line}
 }
