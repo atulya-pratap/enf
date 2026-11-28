@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import StudentProfile from './StudentProfile.jsx';
 import './App.css';
 
 // Publishable key: safe to ship, but keep Row Level Security ON (public = read-only) for the student table.
@@ -54,10 +55,10 @@ const siteData = {
   },
   // Shown only if the database is empty or offline. Initials cards, never stock photos of strangers.
   peopleFallback: [
-    { id: 1, name: 'Aarav Sharma', class: 12, section: 'Maths', house: 'Shivalik', roll_no: 1, favourite_quote: 'Lead by example.', bio: 'Always ready for evening football and late-night exam prep.', hobbies: 'Football, Chess, Sketching', favourite_subject: 'Physics', future_goal: 'Aerospace Engineering' },
-    { id: 2, name: 'Neha Verma', class: 12, section: 'Bio', house: 'Nilgiri', roll_no: 3, favourite_quote: 'Leave it on the field.', bio: 'Track sprinter by evening, biology notebook perfectionist by night.', hobbies: 'Athletics, Reading', favourite_subject: 'Biology', future_goal: 'Medicine' },
-    { id: 3, name: 'Vikram R.', class: 12, section: 'Maths', house: 'Udaygiri', roll_no: 4, favourite_quote: 'Art speaks where words pause.', hobbies: 'Guitar, Watercolour', favourite_subject: 'Mathematics', future_goal: 'Product Design' },
-    { id: 4, name: 'Ishita M.', class: 12, section: 'Bio', house: 'Aravali', roll_no: 5, favourite_quote: 'Five more minutes before the bell.', hobbies: 'Poetry, Debate', favourite_subject: 'Chemistry', future_goal: 'Biotechnology' },
+    { id: '1', name: 'Aarav Sharma', role: 'School Captain', roll_no: 1, house: 'Shivalik', quote: 'lead by example' },
+    { id: '2', name: 'Neha Verma', role: 'Sports Secretary', roll_no: 3, house: 'Nilgiri', quote: 'leave it on the field' },
+    { id: '3', name: 'Vikram R.', role: 'Cultural Secretary', roll_no: 4, house: 'Udaygiri', quote: 'art speaks' },
+    { id: '4', name: 'Ishita M.', role: 'Class XII', roll_no: 5, house: 'Aravali', quote: 'five more minutes' },
   ],
   stories: [
     { id: 1, title: 'The Quiet Before the Bell', category: 'Campus Life', author: 'Ananya S., Class XI', excerpt: 'At 5:30 AM, before the PT whistle blows, the campus belongs to the fog and the early risers.', image: IMG('photo-1503676260728-1c00da094a0b'), colorClass: 'c6' },
@@ -82,8 +83,6 @@ const siteData = {
 const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
 const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
 
-const cleanText = (v) => (v === null || v === undefined ? '' : String(v).trim());
-
 const getPhotoUrl = (p) => {
   const u = p?.image_url || p?.photo_url || p?.avatar_url || p?.photo || p?.image;
   return typeof u === 'string' && u.trim() !== '' ? u.trim() : null;
@@ -92,51 +91,11 @@ const getPhotoUrl = (p) => {
 const getRollNumber = (p) => {
   const r = p?.roll_no ?? p?.roll ?? p?.rollNo ?? p?.roll_number ?? p?.rollnumber;
   if (r === null || r === undefined || String(r).trim() === '') return null;
-  const num = Number(r);
-  return Number.isFinite(num) ? String(Math.trunc(num)) : String(r).trim();
+  const n = Number(r);
+  return Number.isFinite(n) ? String(Math.trunc(n)) : String(r).trim();
 };
 
-const formatAcademicLine = (p) => {
-  const cls = cleanText(p?.class);
-  const sec = cleanText(p?.section);
-  const roll = getRollNumber(p);
-  const classPart = cls ? `Class ${cls}${sec ? ` (${sec})` : ''}` : sec;
-  return [p?.role, classPart, roll ? `Roll ${roll}` : ''].filter(Boolean).join(' • ') || 'JNV Varanasi';
-};
-
-const parseInstagram = (raw) => {
-  const s = cleanText(raw);
-  if (!s) return null;
-  const stripped = s
-    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
-    .replace(/^(www\.)?instagram\.com\//i, '')
-    .replace(/^@+/, '')
-    .replace(/\/+$/, '')
-    .split('?')[0]
-    .trim();
-  if (!stripped) return null;
-  return {
-    handle: `@${stripped}`,
-    url: `https://www.instagram.com/${encodeURIComponent(stripped)}/`,
-  };
-};
-
-const splitTags = (raw) => {
-  const s = cleanText(raw).replace(/,+$/, '');
-  if (!s) return [];
-  // Keep parenthetical groups like "programming(Arduino, Raspberry Pi, ESP-32)" intact
-  const parts = s.split(/,(?![^()]*\))/).map((item) => item.trim()).filter(Boolean);
-  return parts.length > 1 ? parts : [s];
-};
-
-const getHouseTone = (house) => {
-  const h = cleanText(house).toLowerCase();
-  if (h.includes('shivalik')) return 'house-shivalik';
-  if (h.includes('aravali')) return 'house-aravali';
-  if (h.includes('nilgiri')) return 'house-nilgiri';
-  if (h.includes('udaygiri')) return 'house-udaygiri';
-  return '';
-};
+const getStudentSlug = (p) => String(p?.id || p?.name || '').trim();
 
 const sortStudents = (list) =>
   [...list].sort((a, b) => {
@@ -146,11 +105,10 @@ const sortStudents = (list) =>
     return (a?.name || '').trim().localeCompare((b?.name || '').trim(), undefined, { sensitivity: 'base' });
   });
 
-const tagline = (p) => cleanText(p?.quote || p?.favourite_quote) || 'Batch of 2025–26';
+const tagline = (p) => p.quote || p.favourite_quote || 'batch of 2025–26';
 
 function Photo({ person, w }) {
   const [bad, setBad] = useState(false);
-  useEffect(() => { setBad(false); }, [person?.id, person?.photo_url, person?.image_url]);
   const url = bad ? null : getPhotoUrl(person);
   return url ? (
     <img src={sized(url, w)} alt={person.name} loading="lazy" decoding="async" onError={() => setBad(true)} />
@@ -160,18 +118,22 @@ function Photo({ person, w }) {
 }
 
 function StudentCard({ person, index, onSelect }) {
-  const sub = formatAcademicLine(person);
-  const house = cleanText(person.house);
+  const roll = getRollNumber(person);
+  const sub =
+    [person.role || (person.class ? `Class ${person.class}` : ''), roll ? `Roll ${roll}` : ''].filter(Boolean).join(', ') ||
+    'JNV Varanasi';
+  const slug = encodeURIComponent(getStudentSlug(person));
   return (
     <a
       className="id"
-      href="#people"
-      aria-label={`Open profile of ${person.name}`}
-      onClick={(e) => { e.preventDefault(); onSelect(person, index); }}
+      href={`#profile/${slug}`}
+      onClick={(e) => {
+        e.preventDefault();
+        onSelect(person);
+      }}
     >
       <i className="slot" />
       <div className={`ph ${badgeColors[index % badgeColors.length]}`}><Photo person={person} w={400} /></div>
-      {house && <span className={`id-house ${getHouseTone(house)}`}>{house}</span>}
       <strong>{person.name}</strong>
       <small>{sub}</small>
       <em>{tagline(person)}</em>
@@ -186,241 +148,16 @@ const Skeletons = ({ n }) =>
     </div>
   ));
 
-function Sheet({ person, index, total, onClose, onStep }) {
-  const sheetRef = useRef(null);
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight' && total > 1) onStep(1);
-      if (e.key === 'ArrowLeft' && total > 1) onStep(-1);
-    };
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
-  }, [onClose, onStep, total]);
-
-  useEffect(() => {
-    if (sheetRef.current) sheetRef.current.scrollTop = 0;
-  }, [person?.id, person?.name]);
-
-  const sub = formatAcademicLine(person);
-  const house = cleanText(person.house);
-  const quote = cleanText(person.favourite_quote || person.quote);
-  const bio = cleanText(person.bio);
-  const insta = parseInstagram(person.instagram);
-
-  const favourites = [
-    { label: 'Favourite Subject', value: cleanText(person.favourite_subject) },
-    { label: 'Favourite Book', value: cleanText(person.favourite_book) },
-    { label: 'Favourite Movie / Anime', value: cleanText(person.favourite_movie) },
-    { label: 'Favourite Song', value: cleanText(person.favourite_song) },
-  ].filter((item) => item.value);
-
-  const chronicles = [
-    { label: 'What Navodaya means to me', value: cleanText(person.navodaya_means) },
-    { label: 'Favourite JNV memory', value: cleanText(person.favourite_jnv_memory || person.favourite_memory || person.memory) },
-    { label: 'What I will miss most', value: cleanText(person.what_i_will_miss) },
-    { label: 'How JNV changed me', value: cleanText(person.how_jnv_changed_me) },
-  ].filter((item) => item.value);
-
-  const favTeacher = cleanText(person.favourite_teacher);
-  const favTeacherReason = cleanText(person.favourite_teacher_reason);
-  const hobbies = splitTags(person.hobbies);
-  const interests = splitTags(person.interests);
-  const hiddenTalent = cleanText(person.hidden_talent);
-  const achievements = cleanText(person.achievements);
-  const futureGoal = cleanText(person.future_goal || person.ambition || person.plan);
-  const extraTitle = cleanText(person.anything_else);
-  const extraBody = cleanText(person.anything_else_brief);
-
-  const hasRichDetails =
-    Boolean(quote || bio || insta || favTeacher || hiddenTalent || achievements || futureGoal || extraTitle || extraBody) ||
-    favourites.length > 0 ||
-    chronicles.length > 0 ||
-    hobbies.length > 0 ||
-    interests.length > 0;
-
-  const colorClass = badgeColors[(index ?? 0) % badgeColors.length];
-
-  return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <div
-        ref={sheetRef}
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${person.name} — Student Profile`}
-      >
-        <div className="sheet-top">
-          <div className="grip" />
-          <div className="sheet-controls">
-            {total > 1 && (
-              <div className="sheet-nav" aria-label="Switch classmate">
-                <button type="button" className="nav-pill" onClick={() => onStep(-1)} aria-label="Previous student">
-                  ← Prev
-                </button>
-                <span className="nav-count">{index + 1} / {total}</span>
-                <button type="button" className="nav-pill" onClick={() => onStep(1)} aria-label="Next student">
-                  Next →
-                </button>
-              </div>
-            )}
-            <button type="button" className="x" onClick={onClose} aria-label="Close profile" autoFocus>×</button>
-          </div>
-        </div>
-
-        {/* Hero Identity Card */}
-        <header className="prof-hero">
-          <div className={`ph big ${colorClass}`}>
-            <Photo person={person} w={800} />
-          </div>
-          <div className="prof-head">
-            <div className="prof-badges">
-              {house && <span className={`pill house ${getHouseTone(house)}`}>{house} House</span>}
-              <span className="pill">{sub}</span>
-            </div>
-            <h3>{person.name}</h3>
-            {insta && (
-              <a className="insta-link" href={insta.url} target="_blank" rel="noopener noreferrer">
-                <span aria-hidden="true">↗</span> {insta.handle}
-              </a>
-            )}
-          </div>
-        </header>
-
-        {/* Pull Quote */}
-        {quote && (
-          <blockquote className="prof-quote">
-            <span>“{quote.replace(/^[“"]|[”"]$/g, '')}”</span>
-          </blockquote>
-        )}
-
-        {/* Bio */}
-        {bio && (
-          <section className="prof-sec">
-            <h4 className="prof-lbl">About</h4>
-            <p className="prof-bio">{bio}</p>
-          </section>
-        )}
-
-        {/* Navodaya Chronicles (Notebook Paper) */}
-        {(chronicles.length > 0 || favTeacher) && (
-          <section className="prof-sec">
-            <h4 className="prof-lbl">Navodaya Chronicles</h4>
-            <div className="paper prof-paper">
-              {chronicles.map((item) => (
-                <div className="entry" key={item.label}>
-                  <span className="entry-k">{item.label}</span>
-                  <p>{item.value}</p>
-                </div>
-              ))}
-              {favTeacher && (
-                <div className="entry">
-                  <span className="entry-k">Favourite Teacher</span>
-                  <p>
-                    <strong>{favTeacher}</strong>
-                    {favTeacherReason && <span className="entry-sub"> — {favTeacherReason}</span>}
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* Favourites Bento Grid */}
-        {favourites.length > 0 && (
-          <section className="prof-sec">
-            <h4 className="prof-lbl">Favourites</h4>
-            <div className="fav-grid">
-              {favourites.map((f) => (
-                <div className="fav-card" key={f.label}>
-                  <span>{f.label}</span>
-                  <strong>{f.value}</strong>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Hobbies, Interests, Hidden Talent & Achievements */}
-        {(hobbies.length > 0 || interests.length > 0 || hiddenTalent || achievements) && (
-          <section className="prof-sec">
-            <h4 className="prof-lbl">Beyond the Classroom</h4>
-            <div className="detail-stack">
-              {hobbies.length > 0 && (
-                <div className="detail-box">
-                  <span className="detail-k">Hobbies</span>
-                  <div className="tag-list">
-                    {hobbies.map((tag) => <span className="tag" key={tag}>{tag}</span>)}
-                  </div>
-                </div>
-              )}
-              {interests.length > 0 && (
-                <div className="detail-box">
-                  <span className="detail-k">Interests</span>
-                  <div className="tag-list">
-                    {interests.map((tag) => <span className="tag" key={tag}>{tag}</span>)}
-                  </div>
-                </div>
-              )}
-              {hiddenTalent && (
-                <div className="detail-box">
-                  <span className="detail-k">Hidden Talent</span>
-                  <p>{hiddenTalent}</p>
-                </div>
-              )}
-              {achievements && (
-                <div className="detail-box">
-                  <span className="detail-k">Achievements</span>
-                  <p>{achievements}</p>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* Future Goal & Parting Note */}
-        {(futureGoal || extraTitle || extraBody) && (
-          <section className="prof-sec">
-            {futureGoal && (
-              <div className="goal-card">
-                <span className="tab">Next Chapter</span>
-                <p>{futureGoal}</p>
-              </div>
-            )}
-            {(extraTitle || extraBody) && (
-              <div className="parting-card">
-                {extraTitle && <h5>{extraTitle}</h5>}
-                {extraBody && <p>{extraBody}</p>}
-              </div>
-            )}
-          </section>
-        )}
-
-        {!hasRichDetails && (
-          <div className="prof-empty">
-            <p className="hand">Still writing their chronicle page…</p>
-            <span>More memories and favourites coming soon.</span>
-          </div>
-        )}
-      </div>
-    </>
-  );
-}
-
 export default function App() {
   const m = siteData.meta;
   const [peopleData, setPeopleData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
-  const [selectedState, setSelectedState] = useState(null); // { list, index }
   const [toast, setToast] = useState('');
   const [toastOn, setToastOn] = useState(false);
+  const [returnHash, setReturnHash] = useState('people');
   const wallRef = useRef(null);
 
-  // One theme system instead of a separate /light/ copy of the site.
   const [theme, setTheme] = useState(() => {
     try { const s = localStorage.getItem('theme'); if (s) return s; } catch {}
     return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
@@ -430,7 +167,7 @@ export default function App() {
     try { localStorage.setItem('theme', theme); } catch {}
   }, [theme]);
 
-  // Tiny hash router: #people is a page, any other hash scrolls to a section on Home.
+  // Hash router: #profile/<id> opens the full cosmic profile page; #people opens directory; otherwise Home.
   const readHash = () => window.location.hash.replace(/^#\/?/, '');
   const [hash, setHash] = useState(readHash);
   useEffect(() => {
@@ -438,22 +175,17 @@ export default function App() {
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
   }, []);
-  const page = hash === 'people' ? 'people' : 'home';
+
+  const isProfile = hash.startsWith('profile/');
+  const profileSlug = isProfile ? decodeURIComponent(hash.slice('profile/'.length)) : null;
+  const page = isProfile ? 'profile' : hash === 'people' ? 'people' : 'home';
+
   useEffect(() => {
+    if (page === 'profile') return undefined;
     if (page === 'people' || !hash || hash === 'top') { window.scrollTo({ top: 0 }); return undefined; }
     const t = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' }), 30);
     return () => clearTimeout(t);
   }, [hash, page]);
-
-  useEffect(() => {
-    document.title = `${m.brand}: JNV Varanasi, Edition 2025–26`;
-    if (!document.querySelector(`link[href="${FONTS}"]`)) {
-      const l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.href = FONTS;
-      document.head.appendChild(l);
-    }
-  }, [m.brand]);
 
   useEffect(() => {
     (async () => {
@@ -470,7 +202,63 @@ export default function App() {
     })();
   }, []);
 
-  // The scribbles write themselves in once, when the wall scrolls into view.
+  const people = useMemo(() => sortStudents(peopleData), [peopleData]);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return people;
+    return people.filter((p) =>
+      [p.name, p.role, p.class, p.section, p.house, getRollNumber(p)].some((v) =>
+        String(v || '').toLowerCase().includes(q)
+      )
+    );
+  }, [people, query]);
+
+  const activeList = returnHash === 'people' && query.trim() ? filtered : people;
+  const activeProfileIndex = useMemo(() => {
+    if (!profileSlug) return -1;
+    const idx = activeList.findIndex((p) => getStudentSlug(p) === profileSlug);
+    if (idx !== -1) return idx;
+    return people.findIndex((p) => getStudentSlug(p) === profileSlug);
+  }, [profileSlug, activeList, people]);
+
+  const activeProfileList =
+    profileSlug && activeList.some((p) => getStudentSlug(p) === profileSlug) ? activeList : people;
+  const activePerson = activeProfileIndex >= 0 ? activeProfileList[activeProfileIndex] : null;
+
+  useEffect(() => {
+    if (page === 'profile' && activePerson) {
+      document.title = `${activePerson.name} · Navodaya Profile`;
+    } else {
+      document.title = `${m.brand}: JNV Varanasi, Edition 2025–26`;
+    }
+    if (!document.querySelector(`link[href="${FONTS}"]`)) {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = FONTS;
+      document.head.appendChild(l);
+    }
+  }, [page, activePerson, m.brand]);
+
+  const openProfile = useCallback((person, fromSection) => {
+    setReturnHash(fromSection);
+    window.location.hash = `profile/${encodeURIComponent(getStudentSlug(person))}`;
+  }, []);
+
+  const closeProfile = useCallback(() => {
+    window.location.hash = returnHash || 'top';
+  }, [returnHash]);
+
+  const stepProfile = useCallback(
+    (dir) => {
+      if (!activeProfileList.length || activeProfileIndex < 0) return;
+      const nextIdx = (activeProfileIndex + dir + activeProfileList.length) % activeProfileList.length;
+      const nextPerson = activeProfileList[nextIdx];
+      window.location.hash = `profile/${encodeURIComponent(getStudentSlug(nextPerson))}`;
+    },
+    [activeProfileList, activeProfileIndex]
+  );
+
+  // Wall scribbles animation
   useEffect(() => {
     const el = wallRef.current;
     if (!el) return undefined;
@@ -487,32 +275,26 @@ export default function App() {
   }, [toastOn, toast]);
   const say = (msg) => { setToast(msg); setToastOn(true); };
   const soon = (what) => (e) => { e.preventDefault(); say(`The full ${what} page is coming soon`); };
-  const close = useCallback(() => setSelectedState(null), []);
-  const stepProfile = useCallback((dir) => {
-    setSelectedState((prev) => {
-      if (!prev || prev.list.length <= 1) return prev;
-      const nextIndex = (prev.index + dir + prev.list.length) % prev.list.length;
-      return { ...prev, index: nextIndex };
-    });
-  }, []);
 
-  const people = useMemo(() => sortStudents(peopleData), [peopleData]);
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return people;
-    return people.filter((p) =>
-      [p.name, p.role, p.class, p.section, p.house, getRollNumber(p)].some((v) =>
-        String(v || '').toLowerCase().includes(q)
-      )
+  // Render the full-screen cosmic student profile page when #profile/<id> is active
+  if (page === 'profile' && activePerson) {
+    return (
+      <StudentProfile
+        person={activePerson}
+        index={activeProfileIndex}
+        total={activeProfileList.length}
+        theme={theme}
+        onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        onBack={closeProfile}
+        onStep={stepProfile}
+      />
     );
-  }, [people, query]);
+  }
 
   const [feature, ...minis] = siteData.stories;
   const navLink = ([label, href, pg]) => (
     <a key={label} href={href} className={pg && pg === page ? 'on' : ''}>{label}</a>
   );
-
-  const activePerson = selectedState ? selectedState.list[selectedState.index] : null;
 
   return (
     <div id="top" className="app">
@@ -539,7 +321,7 @@ export default function App() {
           <input
             type="search"
             className="search-bar"
-            placeholder="Search by name, roll number, house or section…"
+            placeholder="Search by name, roll number, house or class…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search students"
@@ -547,7 +329,7 @@ export default function App() {
           {loading ? (
             <div className="people"><Skeletons n={6} /></div>
           ) : filtered.length === 0 ? (
-            <p className="sub">No one by that name yet. Try a first name, house, or roll number.</p>
+            <p className="sub">No one by that name yet. Try a first name or a roll number.</p>
           ) : (
             <div className="people">
               {filtered.map((p, i) => (
@@ -555,7 +337,7 @@ export default function App() {
                   key={p.id || `${p.name}-${i}`}
                   person={p}
                   index={i}
-                  onSelect={(_, idx) => setSelectedState({ list: filtered, index: idx })}
+                  onSelect={(student) => openProfile(student, 'people')}
                 />
               ))}
             </div>
@@ -612,7 +394,7 @@ export default function App() {
           <section id="people-preview" className="sec">
             <div className="wrap">
               <h2>People</h2>
-              <p className="sub">The faces behind the batch. Swipe, then tap any picture to read their full profile.</p>
+              <p className="sub">The faces behind the batch. Swipe, then tap any photo to open their profile.</p>
               <div className="row">
                 {loading ? (
                   <Skeletons n={4} />
@@ -622,7 +404,7 @@ export default function App() {
                       key={p.id || `${p.name}-${i}`}
                       person={p}
                       index={i}
-                      onSelect={(_, idx) => setSelectedState({ list: people, index: idx })}
+                      onSelect={(student) => openProfile(student, 'people-preview')}
                     />
                   ))
                 )}
@@ -723,15 +505,6 @@ export default function App() {
       </footer>
 
       <nav className="dock" aria-label="Quick navigation">{links.map(navLink)}</nav>
-      {activePerson && (
-        <Sheet
-          person={activePerson}
-          index={selectedState.index}
-          total={selectedState.list.length}
-          onClose={close}
-          onStep={stepProfile}
-        />
-      )}
       <div className={`toast ${toastOn ? 'on' : ''}`} role="status" aria-live="polite">{toast}</div>
     </div>
   );
