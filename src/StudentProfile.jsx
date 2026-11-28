@@ -27,7 +27,7 @@ const getInitials = (name) => {
 
 const parseInstagram = (raw) => {
   const s = clean(raw);
-  if (!s) return null;
+  if (!s || /^none$/i.test(s) || /^null$/i.test(s)) return null;
   const handle = s
     .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
     .replace(/^(www\.)?instagram\.com\//i, '')
@@ -35,7 +35,7 @@ const parseInstagram = (raw) => {
     .replace(/\/+$/, '')
     .split('?')[0]
     .trim();
-  if (!handle) return null;
+  if (!handle || /^none$/i.test(handle)) return null;
   return { handle: `@${handle}`, url: `https://instagram.com/${encodeURIComponent(handle)}` };
 };
 
@@ -72,7 +72,16 @@ const fmtTime = (sec) => {
   return `${m}:${rem < 10 ? '0' : ''}${rem}`;
 };
 
-export default function StudentProfile({ person, index, total, theme, onToggleTheme, onBack, onStep }) {
+export default function StudentProfile({
+  person,
+  index,
+  total,
+  theme,
+  currentUser,
+  onToggleTheme,
+  onBack,
+  onStep,
+}) {
   const canvasRef = useRef(null);
   const avatarRef = useRef(null);
   const termRef = useRef(null);
@@ -83,6 +92,10 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
   const [flipped, setFlipped] = useState(false);
   const [typedDream, setTypedDream] = useState('');
   const [termVisible, setTermVisible] = useState(false);
+
+  // Classmate yearbook wall notes state
+  const [wallNotes, setWallNotes] = useState([]);
+  const [noteText, setNoteText] = useState('');
 
   // Song player state
   const isRiyaSitaare =
@@ -100,7 +113,7 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
   const startedOnceRef = useRef(false);
 
   // Vibes reaction counts
-  const studentKey = clean(person.id || person.name || 'student');
+  const studentKey = clean(person.id ?? person.name ?? 'student');
   const defaultVibes = useMemo(() => {
     if (clean(person.name).toLowerCase() === 'riya rai') {
       return { heart: 55, sparkle: 33, rocket: 17, noodle: 23 };
@@ -139,19 +152,29 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
     setSongPos(START_SEC);
     setSongDur(DEFAULT_DUR);
     setSongStatus(`Paused • ${clean(person.favourite_song)}`);
+    setNoteText('');
     startedOnceRef.current = false;
 
     try {
-      const saved = JSON.parse(localStorage.getItem(`jnv-vibes-${studentKey}`) || 'null');
-      setVibes(saved ? { ...defaultVibes, ...saved } : defaultVibes);
+      const savedVibes = JSON.parse(localStorage.getItem(`jnv-vibes-${studentKey}`) || 'null');
+      setVibes(savedVibes ? { ...defaultVibes, ...savedVibes } : defaultVibes);
     } catch {
       setVibes(defaultVibes);
+    }
+
+    try {
+      const savedNotes = JSON.parse(localStorage.getItem(`jnv-wall-notes-${studentKey}`) || '[]');
+      setWallNotes(Array.isArray(savedNotes) ? savedNotes : []);
+    } catch {
+      setWallNotes([]);
     }
   }, [studentKey, defaultVibes, person.favourite_song, START_SEC, DEFAULT_DUR]);
 
   // Keyboard navigation (Escape closes lightbox or goes back; Left/Right switches student)
   useEffect(() => {
     const onKey = (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === 'Escape') {
         if (pfpOpen) setPfpOpen(false);
         else onBack();
@@ -167,7 +190,9 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
   // Body scroll lock when full-size photo modal is open
   useEffect(() => {
     document.body.style.overflow = pfpOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    return () => {
+      document.body.style.overflow = '';
+    };
   }, [pfpOpen]);
 
   // Scroll progress bar
@@ -276,7 +301,16 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
       if (!window.YT || !window.YT.Player || !document.getElementById('sp-yt-player')) return;
       ytPlayerRef.current = new window.YT.Player('sp-yt-player', {
         videoId: VIDEO_ID,
-        playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, playsinline: 1, start: START_SEC },
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          modestbranding: 1,
+          rel: 0,
+          playsinline: 1,
+          start: START_SEC,
+        },
         events: {
           onReady: () => {
             ytReadyRef.current = true;
@@ -318,7 +352,9 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
     }
 
     return () => {
-      try { ytPlayerRef.current?.destroy?.(); } catch {}
+      try {
+        ytPlayerRef.current?.destroy?.();
+      } catch {}
       ytPlayerRef.current = null;
       ytReadyRef.current = false;
     };
@@ -389,7 +425,10 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
         s.animate(
           [
             { transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 },
-            { transform: `translate(calc(-50% + ${Math.cos(a) * d}px),calc(-50% + ${Math.sin(a) * d}px)) scale(1.2)`, opacity: 0 },
+            {
+              transform: `translate(calc(-50% + ${Math.cos(a) * d}px),calc(-50% + ${Math.sin(a) * d}px)) scale(1.2)`,
+              opacity: 0,
+            },
           ],
           { duration: 900, easing: 'ease-out' }
         ).onfinish = () => s.remove();
@@ -421,7 +460,10 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
       p.animate(
         [
           { transform: 'translate(-50%,-50%) scale(.4) rotate(0deg)', opacity: 1 },
-          { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(1.25) rotate(${rot}deg)`, opacity: 0 },
+          {
+            transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(1.25) rotate(${rot}deg)`,
+            opacity: 0,
+          },
         ],
         { duration: 950 + Math.random() * 450, easing: 'cubic-bezier(.16,.84,.44,1)' }
       ).onfinish = () => p.remove();
@@ -431,9 +473,37 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
     window.setTimeout(() => setPoppedKey(null), 260);
     setVibes((prev) => {
       const next = { ...prev, [key]: (prev[key] || 0) + 1 };
-      try { localStorage.setItem(`jnv-vibes-${studentKey}`, JSON.stringify(next)); } catch {}
+      try {
+        localStorage.setItem(`jnv-vibes-${studentKey}`, JSON.stringify(next));
+      } catch {}
       return next;
     });
+  };
+
+  const handleAddNote = (e) => {
+    e.preventDefault();
+    if (!currentUser || !noteText.trim()) return;
+    const entry = {
+      id: Date.now(),
+      authorId: currentUser.id,
+      author: currentUser.name,
+      emoji: currentUser.qt_emoji || '✨',
+      text: noteText.trim(),
+    };
+    const updated = [entry, ...wallNotes];
+    setWallNotes(updated);
+    setNoteText('');
+    try {
+      localStorage.setItem(`jnv-wall-notes-${studentKey}`, JSON.stringify(updated));
+    } catch {}
+  };
+
+  const handleDeleteNote = (noteId) => {
+    const updated = wallNotes.filter((n) => n.id !== noteId);
+    setWallNotes(updated);
+    try {
+      localStorage.setItem(`jnv-wall-notes-${studentKey}`, JSON.stringify(updated));
+    } catch {}
   };
 
   // Extract & format student fields
@@ -465,7 +535,8 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
 
   const navMeans = clean(person.navodaya_means);
   const jnvMemory = clean(person.favourite_jnv_memory);
-  const memoryChips = jnvMemory && jnvMemory.includes(',') && jnvMemory.length < 95 ? splitItems(jnvMemory) : [];
+  const memoryChips =
+    jnvMemory && jnvMemory.includes(',') && jnvMemory.length < 95 ? splitItems(jnvMemory) : [];
   const willMiss = clean(person.what_i_will_miss);
   const favTeacher = clean(person.favourite_teacher);
   const favTeacherReason = clean(person.favourite_teacher_reason);
@@ -483,11 +554,7 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
   let secCounter = 0;
   const nextSecNum = () => String(++secCounter).padStart(2, '0');
 
-  const kicker = [
-    'JNV',
-    cls ? `Class ${cls}` : '',
-    house ? `${house} House` : section,
-  ]
+  const kicker = ['JNV', cls ? `Class ${cls}` : '', house ? `${house} House` : section]
     .filter(Boolean)
     .join(' · ');
 
@@ -505,11 +572,23 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
 
         {total > 1 && (
           <div className="sp-switcher">
-            <button type="button" className="sp-step-btn" onClick={() => onStep(-1)} aria-label="Previous student">
+            <button
+              type="button"
+              className="sp-step-btn"
+              onClick={() => onStep(-1)}
+              aria-label="Previous student"
+            >
               ‹
             </button>
-            <span>{index + 1} / {total}</span>
-            <button type="button" className="sp-step-btn" onClick={() => onStep(1)} aria-label="Next student">
+            <span>
+              {index + 1} / {total}
+            </span>
+            <button
+              type="button"
+              className="sp-step-btn"
+              onClick={() => onStep(1)}
+              aria-label="Next student"
+            >
               ›
             </button>
           </div>
@@ -547,19 +626,17 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
               }
             }}
           >
-            <div className="sp-orbit"><i /></div>
+            <div className="sp-orbit">
+              <i />
+            </div>
             <div className="sp-ring" />
             <div className="sp-face">
               <span>{getInitials(fullName)}</span>
               {photoUrl && !imgFailed && (
-                <img
-                  src={photoUrl}
-                  alt={fullName}
-                  onError={() => setImgFailed(true)}
-                />
+                <img src={photoUrl} alt={fullName} onError={() => setImgFailed(true)} />
               )}
             </div>
-            <div className="sp-hb">🤍</div>
+            <div className="sp-hb">{person.qt_emoji || '🤍'}</div>
           </div>
 
           <p className="sp-kick">{kicker}</p>
@@ -567,7 +644,14 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
 
           {insta && (
             <a className="sp-ig" href={insta.url} target="_blank" rel="noopener noreferrer">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <rect x="3" y="3" width="18" height="18" rx="5" />
                 <circle cx="12" cy="12" r="4" />
                 <circle cx="17.5" cy="6.5" r=".7" fill="currentColor" />
@@ -581,7 +665,9 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
 
         {/* 01: Intro & Academic Identity Grid */}
         <section className="rv">
-          <h2><b>{nextSecNum()}</b>Hello, I’m {firstName}</h2>
+          <h2>
+            <b>{nextSecNum()}</b>Hello, I’m {firstName}
+          </h2>
 
           {bioLines.length > 0 && (
             <div className="sp-card sp-bio">
@@ -622,7 +708,9 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
         {/* 02: Academics & Dreams */}
         {hasAcademics && (
           <section className="rv">
-            <h2><b>{nextSecNum()}</b>Academics &amp; Dreams</h2>
+            <h2>
+              <b>{nextSecNum()}</b>Academics &amp; Dreams
+            </h2>
 
             {(achievements.length > 0 || subjects.length > 0) && (
               <div className="sp-card">
@@ -631,19 +719,26 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
                     <span className="sp-lb">Achievements</span>
                     <div className="sp-chips">
                       {achievements.map((a, i) => (
-                        <span className="sp-chip sp-gold" key={i}>🏆 {a}</span>
+                        <span className="sp-chip sp-gold" key={i}>
+                          🏆 {a}
+                        </span>
                       ))}
                     </div>
                   </>
                 )}
                 {subjects.length > 0 && (
                   <>
-                    <span className="sp-lb" style={achievements.length > 0 ? { marginTop: 16 } : undefined}>
+                    <span
+                      className="sp-lb"
+                      style={achievements.length > 0 ? { marginTop: 16 } : undefined}
+                    >
                       Favourite subjects
                     </span>
                     <div className="sp-chips">
                       {subjects.map((s, i) => (
-                        <span className="sp-chip" key={i}>📚 {s}</span>
+                        <span className="sp-chip" key={i}>
+                          📚 {s}
+                        </span>
                       ))}
                     </div>
                   </>
@@ -654,18 +749,39 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
             {futureGoal && (
               <div className="sp-cosmic-card sp-goal-card">
                 <svg className="sp-goal-bg" viewBox="0 0 140 120" fill="none" aria-hidden="true">
-                  <circle cx="105" cy="42" r="24" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" opacity=".35" />
+                  <circle
+                    cx="105"
+                    cy="42"
+                    r="24"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                    opacity=".35"
+                  />
                   <circle cx="105" cy="42" r="4.5" fill="currentColor" opacity=".35" />
                   <circle cx="76" cy="70" r="2.5" fill="currentColor" opacity=".3" />
                   <circle cx="44" cy="102" r="3.5" fill="currentColor" opacity=".3" />
-                  <line x1="44" y1="102" x2="105" y2="42" stroke="currentColor" strokeWidth="1" opacity=".28" />
+                  <line
+                    x1="44"
+                    y1="102"
+                    x2="105"
+                    y2="42"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    opacity=".28"
+                  />
                 </svg>
                 <div className="sp-goal-top">
-                  <span className="sp-goal-pill"><i />FUTURE GOAL</span>
+                  <span className="sp-goal-pill">
+                    <i />
+                    FUTURE GOAL
+                  </span>
                   <span className="sp-goal-code">&lt;dream.build /&gt;</span>
                 </div>
                 <h3 className="sp-goal-title">{futureGoal}</h3>
-                <p className="sp-goal-desc">Turning Navodaya grit, curiosity, and ambition into reality.</p>
+                <p className="sp-goal-desc">
+                  Turning Navodaya grit, curiosity, and ambition into reality.
+                </p>
               </div>
             )}
           </section>
@@ -680,18 +796,28 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
               <i style={{ background: '#28c840' }} />
             </div>
             <pre>
-              <span className="k">const</span> {firstName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'student'} = {'{\n'}
-              {'  '}dream: <span className="s">"{typedDream}<span className="sp-cur" />"</span>,{'\n'}
+              <span className="k">const</span>{' '}
+              {firstName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'student'} = {'{\n'}
+              {'  '}dream:{' '}
+              <span className="s">
+                "{typedDream}
+                <span className="sp-cur" />"
+              </span>
+              ,{'\n'}
               {subjects.length > 0 && (
                 <>
-                  {'  '}subjects: [{subjects.map((s, i) => (
+                  {'  '}subjects: [
+                  {subjects.map((s, i) => (
                     <React.Fragment key={i}>
-                      <span className="s">"{s}"</span>{i < subjects.length - 1 ? ', ' : ''}
+                      <span className="s">"{s}"</span>
+                      {i < subjects.length - 1 ? ', ' : ''}
                     </React.Fragment>
-                  ))}],{'\n'}
+                  ))}
+                  ],{'\n'}
                 </>
               )}
-              {'  '}batch: <span className="s">"JNV Varanasi 2025–26 ✨"</span>{'\n'}
+              {'  '}batch: <span className="s">"JNV Varanasi 2025–26 ✨"</span>
+              {'\n'}
               {'}'};
             </pre>
           </div>
@@ -700,26 +826,35 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
         {/* 03: Interests */}
         {hasInterests && (
           <section className="rv">
-            <h2><b>{nextSecNum()}</b>Interests</h2>
+            <h2>
+              <b>{nextSecNum()}</b>Interests
+            </h2>
             <div className="sp-card">
               {hobbies.length > 0 && (
                 <>
                   <span className="sp-lb">Hobbies</span>
                   <div className="sp-chips">
                     {hobbies.map((h, i) => (
-                      <span className="sp-chip" key={i}>✨ {h}</span>
+                      <span className="sp-chip" key={i}>
+                        ✨ {h}
+                      </span>
                     ))}
                   </div>
                 </>
               )}
               {interests.length > 0 && (
                 <>
-                  <span className="sp-lb" style={hobbies.length > 0 ? { marginTop: 16 } : undefined}>
+                  <span
+                    className="sp-lb"
+                    style={hobbies.length > 0 ? { marginTop: 16 } : undefined}
+                  >
                     Interests
                   </span>
                   <div className="sp-chips">
                     {interests.map((item, i) => (
-                      <span className="sp-chip" key={i}>🪐 {item}</span>
+                      <span className="sp-chip" key={i}>
+                        🪐 {item}
+                      </span>
                     ))}
                   </div>
                 </>
@@ -731,7 +866,9 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
         {/* 04: Favourites */}
         {hasFavourites && (
           <section className="rv">
-            <h2><b>{nextSecNum()}</b>Favourites</h2>
+            <h2>
+              <b>{nextSecNum()}</b>Favourites
+            </h2>
 
             {hasFavTiles && (
               <div
@@ -768,7 +905,9 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
             {favSong && (
               <div className={`sp-cosmic-card sp-song-card ${isPlaying ? 'playing' : ''}`}>
                 <div className="sp-song-main">
-                  <div className="sp-song-art"><div className="sp-song-art-in">✨</div></div>
+                  <div className="sp-song-art">
+                    <div className="sp-song-art-in">✨</div>
+                  </div>
                   <div className="sp-song-info">
                     <div className="sp-song-eyebrow">ON REPEAT • FAV SONG</div>
                     <div className="sp-song-title">{favSong}</div>
@@ -789,7 +928,12 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
                     </div>
                   </div>
                   <div className="sp-song-ctrl">
-                    <div className="sp-eq" aria-hidden="true"><span /><span /><span /><span /></div>
+                    <div className="sp-eq" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                      <span />
+                    </div>
                     <button
                       className="sp-play-btn"
                       type="button"
@@ -820,13 +964,17 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
                   >
                     <div
                       className="sp-song-fill"
-                      style={{ width: `${Math.min(100, Math.max(0, (songPos / Math.max(1, songDur)) * 100))}%` }}
+                      style={{
+                        width: `${Math.min(100, Math.max(0, (songPos / Math.max(1, songDur)) * 100))}%`,
+                      }}
                     />
                   </div>
                   <span className="sp-song-time tot">{fmtTime(songDur)}</span>
                 </div>
                 {isRiyaSitaare && (
-                  <div className="sp-yt-hidden"><div id="sp-yt-player" /></div>
+                  <div className="sp-yt-hidden">
+                    <div id="sp-yt-player" />
+                  </div>
                 )}
               </div>
             )}
@@ -870,7 +1018,9 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
         {/* 05: Navodaya Diaries Timeline */}
         {hasDiaries && (
           <section className="rv">
-            <h2><b>{nextSecNum()}</b>Navodaya Diaries</h2>
+            <h2>
+              <b>{nextSecNum()}</b>Navodaya Diaries
+            </h2>
             <div className="sp-tl">
               {navMeans && (
                 <div className="sp-card sp-it">
@@ -885,7 +1035,9 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
                   {memoryChips.length > 1 ? (
                     <div className="sp-chips">
                       {memoryChips.map((m, i) => (
-                        <span className="sp-chip" key={i}>✨ {m}</span>
+                        <span className="sp-chip" key={i}>
+                          ✨ {m}
+                        </span>
                       ))}
                     </div>
                   ) : (
@@ -897,11 +1049,7 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
               {willMiss && (
                 <div className="sp-card sp-it">
                   <h3>What I’ll miss</h3>
-                  {willMiss.length <= 28 ? (
-                    <p className="sp-big">{willMiss}</p>
-                  ) : (
-                    <p>{willMiss}</p>
-                  )}
+                  {willMiss.length <= 28 ? <p className="sp-big">{willMiss}</p> : <p>{willMiss}</p>}
                 </div>
               )}
 
@@ -962,6 +1110,61 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
           </section>
         )}
 
+        {/* Exclusive Classmate Notes Wall */}
+        <section className="rv">
+          <h2>
+            <b>{nextSecNum()}</b>Classmate Notes
+          </h2>
+          {currentUser ? (
+            <form className="sp-card sp-note-form" onSubmit={handleAddNote}>
+              <span className="sp-lb">
+                Signing as {currentUser.qt_emoji || '✨'} {currentUser.name}
+              </span>
+              <textarea
+                rows={2}
+                className="sp-note-input"
+                placeholder={`Write a yearbook memory for ${firstName}…`}
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+              />
+              <button type="submit" className="sp-pill-btn" style={{ marginTop: 10 }}>
+                Post Note ✨
+              </button>
+            </form>
+          ) : (
+            <div className="sp-card" style={{ textAlign: 'center' }}>
+              <small>Log in with your batch password to sign {firstName}’s yearbook wall</small>
+            </div>
+          )}
+
+          {wallNotes.map((n) => (
+            <div className="sp-card" key={n.id} style={{ marginTop: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="sp-lb" style={{ marginBottom: 4 }}>
+                  {n.emoji} {n.author}
+                </span>
+                {currentUser && String(currentUser.id) === String(n.authorId) && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteNote(n.id)}
+                    aria-label="Delete your note"
+                    style={{
+                      background: 'none',
+                      border: 0,
+                      color: 'var(--mut)',
+                      cursor: 'pointer',
+                      fontSize: 12,
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+              <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{n.text}</p>
+            </div>
+          ))}
+        </section>
+
         {/* Footer */}
         <footer className="sp-footer">
           {insta && (
@@ -972,7 +1175,14 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
               rel="noopener noreferrer"
               aria-label={`${fullName} on Instagram`}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <rect x="3" y="3" width="18" height="18" rx="5" />
                 <circle cx="12" cy="12" r="4" />
                 <circle cx="17.5" cy="6.5" r=".7" fill="currentColor" />
@@ -1027,7 +1237,8 @@ export default function StudentProfile({ person, index, total, theme, onToggleTh
           <div className="sp-pfp-box">
             <img className="sp-pfp-full" src={photoUrl} alt={`${fullName} full size`} />
             <p className="sp-pfp-cap">
-              {fullName}{insta ? ` · ${insta.handle}` : house ? ` · ${house} House` : ''}
+              {fullName}
+              {insta ? ` · ${insta.handle}` : house ? ` · ${house} House` : ''}
             </p>
           </div>
         </div>
