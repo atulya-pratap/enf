@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import StudentProfile from './StudentProfile.jsx';
+import LoginPage from './LoginPage.jsx';
+import ExclusiveVault from './ExclusiveVault.jsx';
 import './App.css';
 
 // Publishable key: safe to ship, but keep Row Level Security ON (public = read-only) for the student table.
@@ -9,7 +11,6 @@ const supabase = createClient('https://pzplzdgdlnjfwbklxbfd.supabase.co', 'sb_pu
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Caveat:wght@600;700&display=swap';
 const IMG = (id, w = 800) => `https://images.unsplash.com/${id}?q=75&w=${w}&auto=format&fit=crop`;
-// Ask Unsplash for a smaller file when the card is small (faster on mobile data).
 const sized = (u, w) => (u && u.includes('unsplash.com') ? u.replace(/([?&])w=\d+/, `$1w=${w}`) : u);
 const hide = (e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('noimg'); };
 
@@ -20,11 +21,11 @@ const siteData = {
     sticker: 'Edition 2025–26',
     headline: ['A year', 'worth', 'keeping.'],
     lede: 'A magazine of the people, places, and quiet spaces between the bells that made our school days ours.',
-    cover: IMG('photo-1503676260728-1c00da094a0b', 1400), // replace with your best batch photo
+    cover: IMG('photo-1503676260728-1c00da094a0b', 1400),
     footerBye: 'The year ends.',
     footerSign: 'The memories don’t.',
     finePrint: 'Made with love by JNV Varanasi, Edition 2025–26.',
-    submitUrl: '', // paste a Google Form link so classmates can send their work
+    submitUrl: '',
   },
   contents: [
     { p: '02', t: 'A note from us', to: 'note' },
@@ -53,17 +54,46 @@ const siteData = {
     ],
     signOff: 'JNV Varanasi, with love',
   },
-  // Shown only if the database is empty or offline. Initials cards, never stock photos of strangers.
   peopleFallback: [
-    { id: '1', name: 'Aarav Sharma', role: 'School Captain', roll_no: 1, house: 'Shivalik', quote: 'lead by example' },
-    { id: '2', name: 'Neha Verma', role: 'Sports Secretary', roll_no: 3, house: 'Nilgiri', quote: 'leave it on the field' },
-    { id: '3', name: 'Vikram R.', role: 'Cultural Secretary', roll_no: 4, house: 'Udaygiri', quote: 'art speaks' },
-    { id: '4', name: 'Ishita M.', role: 'Class XII', roll_no: 5, house: 'Aravali', quote: 'five more minutes' },
+    { id: 1, name: 'Aarav Sharma', role: 'School Captain', roll_no: 1, house: 'Shivalik', quote: 'lead by example' },
+    { id: 2, name: 'Neha Verma', role: 'Sports Secretary', roll_no: 3, house: 'Nilgiri', quote: 'leave it on the field' },
+    { id: 3, name: 'Vikram R.', role: 'Cultural Secretary', roll_no: 4, house: 'Udaygiri', quote: 'art speaks' },
+    { id: 4, name: 'Ishita M.', role: 'Class XII', roll_no: 5, house: 'Aravali', quote: 'five more minutes' },
   ],
   stories: [
-    { id: 1, title: 'The Quiet Before the Bell', category: 'Campus Life', author: 'Ananya S., Class XI', excerpt: 'At 5:30 AM, before the PT whistle blows, the campus belongs to the fog and the early risers.', image: IMG('photo-1503676260728-1c00da094a0b'), colorClass: 'c6' },
-    { id: 2, title: 'Mess Duty Memoirs', category: 'Hostel Stories', author: 'Rahul M., Class XII', excerpt: 'Serving hundreds of students teaches you more about management than any textbook ever could.', image: IMG('photo-1555939594-58d7cb561ad1'), colorClass: 'c5' },
-    { id: 3, title: 'Beyond the Whiteboard', category: 'Academics', author: 'Priya V., Class X', excerpt: 'When the syllabus ends, the real learning begins. A look at our late-night study circles.', image: IMG('photo-1497633762265-9d179a990aa6'), colorClass: 'c2' },
+    {
+      id: 1,
+      title: 'The Quiet Before the Bell',
+      category: 'Campus Life',
+      author: 'Ananya S., Class XI',
+      excerpt: 'At 5:30 AM, before the PT whistle blows, the campus belongs to the fog and the early risers.',
+      fullText:
+        'At 5:30 AM, before the PT whistle blows across the ground, JNV Varanasi belongs entirely to the winter fog and the early risers. The corridors still hold the echo of last night’s whispered exam prep, the mess chimney sends up its first curl of smoke, and for fifteen quiet minutes, five hundred teenagers share the same stillness before the morning bell sets everything in motion.',
+      image: IMG('photo-1503676260728-1c00da094a0b'),
+      colorClass: 'c6',
+    },
+    {
+      id: 2,
+      title: 'Mess Duty Memoirs',
+      category: 'Hostel Stories',
+      author: 'Rahul M., Class XII',
+      excerpt: 'Serving hundreds of students teaches you more about management than any textbook ever could.',
+      fullText:
+        'From counting steel plates at 6:45 AM to negotiating extra gulab jamuns on Sunday afternoon, mess duty is a rite of passage every Navodayan remembers. You learn logistics, diplomacy, and how to spot a friend trying to sneak back into the line twice.',
+      image: IMG('photo-1555939594-58d7cb561ad1'),
+      colorClass: 'c5',
+    },
+    {
+      id: 3,
+      title: 'Beyond the Whiteboard',
+      category: 'Academics',
+      author: 'Priya V., Class X',
+      excerpt: 'When the syllabus ends, the real learning begins. A look at our late-night study circles.',
+      fullText:
+        'Long after night prep officially ends, the real peer-teaching happens in hostel rooms with half-charged emergency lamps, borrowed NCERT margins, and someone insisting that one quick cup of Maggi will solve organic chemistry.',
+      image: IMG('photo-1497633762265-9d179a990aa6'),
+      colorClass: 'c2',
+    },
   ],
   photos: [
     { caption: 'the last assembly', image: IMG('photo-1497633762265-9d179a990aa6'), color: 'c6' },
@@ -83,6 +113,8 @@ const siteData = {
 const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
 const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
 
+const SESSION_KEY = 'chronicle_student_session_id';
+
 const getPhotoUrl = (p) => {
   const u = p?.image_url || p?.photo_url || p?.avatar_url || p?.photo || p?.image;
   return typeof u === 'string' && u.trim() !== '' ? u.trim() : null;
@@ -95,13 +127,19 @@ const getRollNumber = (p) => {
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(r).trim();
 };
 
-const getStudentSlug = (p) => String(p?.id || p?.name || '').trim();
+const getStudentSlug = (p) => String(p?.id ?? p?.name ?? '').trim();
+
+const stripSecret = (student) => {
+  if (!student) return null;
+  const { password: _pw, ...safe } = student;
+  return safe;
+};
 
 const sortStudents = (list) =>
   [...list].sort((a, b) => {
     const pa = getPhotoUrl(a) ? 1 : 0;
     const pb = getPhotoUrl(b) ? 1 : 0;
-    if (pa !== pb) return pb - pa; // photos first
+    if (pa !== pb) return pb - pa;
     return (a?.name || '').trim().localeCompare((b?.name || '').trim(), undefined, { sensitivity: 'base' });
   });
 
@@ -109,6 +147,7 @@ const tagline = (p) => p.quote || p.favourite_quote || 'batch of 2025–26';
 
 function Photo({ person, w }) {
   const [bad, setBad] = useState(false);
+  useEffect(() => { setBad(false); }, [person?.id, person?.photo_url]);
   const url = bad ? null : getPhotoUrl(person);
   return url ? (
     <img src={sized(url, w)} alt={person.name} loading="lazy" decoding="async" onError={() => setBad(true)} />
@@ -151,12 +190,23 @@ const Skeletons = ({ n }) =>
 export default function App() {
   const m = siteData.meta;
   const [peopleData, setPeopleData] = useState([]);
+  const [activityLogs, setActivityLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [toast, setToast] = useState('');
   const [toastOn, setToastOn] = useState(false);
   const [returnHash, setReturnHash] = useState('people');
+
+  // Auth & Topbar User Menu state
+  const [currentUserId, setCurrentUserId] = useState(() => {
+    try { return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; }
+  });
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [topPfpBad, setTopPfpBad] = useState(false);
+  const [readerItem, setReaderItem] = useState(null); // Unlocked story/photo reader for logged-in members
+
   const wallRef = useRef(null);
+  const userMenuRef = useRef(null);
 
   const [theme, setTheme] = useState(() => {
     try { const s = localStorage.getItem('theme'); if (s) return s; } catch {}
@@ -167,26 +217,53 @@ export default function App() {
     try { localStorage.setItem('theme', theme); } catch {}
   }, [theme]);
 
-  // Hash router: #profile/<id> opens the full cosmic profile page; #people opens directory; otherwise Home.
+  // Hash router: #profile/<id>, #login, #vault, #people, or #top
   const readHash = () => window.location.hash.replace(/^#\/?/, '');
   const [hash, setHash] = useState(readHash);
   useEffect(() => {
-    const f = () => setHash(readHash());
+    const f = () => {
+      setHash(readHash());
+      setUserMenuOpen(false);
+    };
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
   }, []);
 
   const isProfile = hash.startsWith('profile/');
   const profileSlug = isProfile ? decodeURIComponent(hash.slice('profile/'.length)) : null;
-  const page = isProfile ? 'profile' : hash === 'people' ? 'people' : 'home';
+  const page = isProfile
+    ? 'profile'
+    : hash === 'login'
+      ? 'login'
+      : hash === 'vault'
+        ? 'vault'
+        : hash === 'people'
+          ? 'people'
+          : 'home';
 
   useEffect(() => {
     if (page === 'profile') return undefined;
-    if (page === 'people' || !hash || hash === 'top') { window.scrollTo({ top: 0 }); return undefined; }
+    if (page === 'people' || page === 'login' || page === 'vault' || !hash || hash === 'top') {
+      window.scrollTo({ top: 0 });
+      return undefined;
+    }
     const t = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' }), 30);
     return () => clearTimeout(t);
   }, [hash, page]);
 
+  // Close user menu on outside click
+  useEffect(() => {
+    if (!userMenuOpen) return undefined;
+    const onDocClick = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [userMenuOpen]);
+
+  // Fetch students from Supabase
   useEffect(() => {
     (async () => {
       try {
@@ -202,7 +279,35 @@ export default function App() {
     })();
   }, []);
 
-  const people = useMemo(() => sortStudents(peopleData), [peopleData]);
+  // Fetch activity logs when a student is logged in
+  useEffect(() => {
+    if (!currentUserId) {
+      setActivityLogs([]);
+      return;
+    }
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('activity_logs')
+          .select('*')
+          .order('updated_at', { ascending: false })
+          .limit(25);
+        if (!error && data) setActivityLogs(data);
+      } catch (err) {
+        console.error('Could not load activity logs:', err);
+      }
+    })();
+  }, [currentUserId]);
+
+  const currentUser = useMemo(() => {
+    if (!currentUserId) return null;
+    const found = peopleData.find((p) => String(p.id) === String(currentUserId));
+    return stripSecret(found);
+  }, [peopleData, currentUserId]);
+
+  useEffect(() => { setTopPfpBad(false); }, [currentUser?.id, currentUser?.photo_url]);
+
+  const people = useMemo(() => sortStudents(peopleData.map(stripSecret)), [peopleData]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return people;
@@ -228,6 +333,10 @@ export default function App() {
   useEffect(() => {
     if (page === 'profile' && activePerson) {
       document.title = `${activePerson.name} · Navodaya Profile`;
+    } else if (page === 'login') {
+      document.title = `Student Login · ${m.brand}`;
+    } else if (page === 'vault') {
+      document.title = `Batch Vault · ${m.brand}`;
     } else {
       document.title = `${m.brand}: JNV Varanasi, Edition 2025–26`;
     }
@@ -238,6 +347,77 @@ export default function App() {
       document.head.appendChild(l);
     }
   }, [page, activePerson, m.brand]);
+
+  const say = useCallback((msg) => {
+    setToast(msg);
+    setToastOn(true);
+  }, []);
+
+  useEffect(() => {
+    if (!toastOn) return undefined;
+    const t = setTimeout(() => setToastOn(false), 2600);
+    return () => clearTimeout(t);
+  }, [toastOn, toast]);
+
+  // Verify password against Supabase student row
+  const handleLoginSuccess = async (candidate, enteredPassword) => {
+    let validRecord = null;
+
+    try {
+      const { data, error } = await supabase
+        .from('student')
+        .select('*')
+        .eq('id', candidate.id)
+        .single();
+      if (!error && data) {
+        validRecord = data;
+      }
+    } catch {}
+
+    if (!validRecord) {
+      validRecord = peopleData.find((p) => String(p.id) === String(candidate.id));
+    }
+
+    const dbPassword = String(validRecord?.password || '').trim();
+    if (!dbPassword || dbPassword !== enteredPassword) {
+      throw new Error('Wrong password. Please enter your exact assigned keyword.');
+    }
+
+    const idStr = String(validRecord.id);
+    setCurrentUserId(idStr);
+    try { localStorage.setItem(SESSION_KEY, idStr); } catch {}
+    say(`Welcome back, ${validRecord.name.split(' ')[0]}! ✨`);
+    window.location.hash = 'vault';
+  };
+
+  const handleLogout = () => {
+    setCurrentUserId('');
+    setUserMenuOpen(false);
+    try { localStorage.removeItem(SESSION_KEY); } catch {}
+    say('Signed out');
+    if (page === 'vault') window.location.hash = 'top';
+  };
+
+  const handleUpdateOwnProfile = async (updates) => {
+    if (!currentUser) return;
+    try {
+      const { error } = await supabase
+        .from('student')
+        .update({ ...updates, updated_at: new Date().toISOString() })
+        .eq('id', currentUser.id);
+      if (error) throw error;
+      setPeopleData((prev) =>
+        prev.map((row) => (String(row.id) === String(currentUser.id) ? { ...row, ...updates } : row))
+      );
+      say('Yearbook profile updated! ✨');
+    } catch (err) {
+      console.warn('Database update blocked by RLS, applying locally:', err);
+      setPeopleData((prev) =>
+        prev.map((row) => (String(row.id) === String(currentUser.id) ? { ...row, ...updates } : row))
+      );
+      say('Saved to your session view ✨');
+    }
+  };
 
   const openProfile = useCallback((person, fromSection) => {
     setReturnHash(fromSection);
@@ -268,15 +448,25 @@ export default function App() {
     return () => io.disconnect();
   }, [page]);
 
-  useEffect(() => {
-    if (!toastOn) return undefined;
-    const t = setTimeout(() => setToastOn(false), 2400);
-    return () => clearTimeout(t);
-  }, [toastOn, toast]);
-  const say = (msg) => { setToast(msg); setToastOn(true); };
-  const soon = (what) => (e) => { e.preventDefault(); say(`The full ${what} page is coming soon`); };
+  const openStory = (story) => (e) => {
+    e.preventDefault();
+    if (!currentUser) {
+      say('Log in with your batch password to read full stories 🔒');
+      return;
+    }
+    setReaderItem({ type: 'story', ...story });
+  };
 
-  // Render the full-screen cosmic student profile page when #profile/<id> is active
+  const openPhoto = (photo) => (e) => {
+    e.preventDefault();
+    if (!currentUser) {
+      say('Log in with your batch password to view full gallery photos 🔒');
+      return;
+    }
+    setReaderItem({ type: 'photo', ...photo });
+  };
+
+  // Full-screen Cosmic Student Profile Page
   if (page === 'profile' && activePerson) {
     return (
       <StudentProfile
@@ -284,6 +474,7 @@ export default function App() {
         index={activeProfileIndex}
         total={activeProfileList.length}
         theme={theme}
+        currentUser={currentUser}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
         onBack={closeProfile}
         onStep={stepProfile}
@@ -295,24 +486,130 @@ export default function App() {
   const navLink = ([label, href, pg]) => (
     <a key={label} href={href} className={pg && pg === page ? 'on' : ''}>{label}</a>
   );
+  const topPfpUrl = currentUser && !topPfpBad ? getPhotoUrl(currentUser) : null;
 
   return (
     <div id="top" className="app">
       <header className="bar">
         <div className="wrap">
           <a className="brand" href="#top">{m.brand}</a>
-          <nav aria-label="Main">{links.slice(1).map(navLink)}</nav>
-          <button
-            className="theme"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-          >
-            {theme === 'dark' ? '☀' : '☾'}
-          </button>
+          <nav aria-label="Main">
+            {links.slice(1).map(navLink)}
+            <a href={currentUser ? '#vault' : '#login'} className={page === 'vault' ? 'on' : ''}>
+              {currentUser ? 'Vault ✨' : 'Vault 🔒'}
+            </a>
+          </nav>
+
+          {/* Right-side Header Actions: Login OR User PFP + Theme Button */}
+          <div className="bar-actions">
+            {currentUser ? (
+              <div className="user-menu-wrap" ref={userMenuRef}>
+                <button
+                  type="button"
+                  className="pfp-btn"
+                  onClick={() => setUserMenuOpen((o) => !o)}
+                  aria-expanded={userMenuOpen}
+                  aria-label={`${currentUser.name} account menu`}
+                  title={currentUser.name}
+                >
+                  {topPfpUrl ? (
+                    <img
+                      src={topPfpUrl}
+                      alt={currentUser.name}
+                      onError={() => setTopPfpBad(true)}
+                    />
+                  ) : (
+                    <span>{currentUser['pfp emoji'] || currentUser.name.charAt(0).toUpperCase()}</span>
+                  )}
+                </button>
+
+                {userMenuOpen && (
+                  <div className="user-dropdown" role="menu">
+                    <div className="ud-head">
+                      <strong>{currentUser.name}</strong>
+                      <small>
+                        {[currentUser.house, currentUser.section ? `XII ${currentUser.section}` : '']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        openProfile(currentUser, page === 'home' ? 'top' : page);
+                      }}
+                    >
+                      ✨ My Cosmic Profile
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        window.location.hash = 'vault';
+                      }}
+                    >
+                      🔐 Batch Vault (Exclusive)
+                    </button>
+                    <button type="button" role="menuitem" className="ud-out" onClick={handleLogout}>
+                      Log out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <a
+                href="#login"
+                className={`login-btn ${page === 'login' ? 'on' : ''}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.location.hash = 'login';
+                }}
+              >
+                Login
+              </a>
+            )}
+
+            <button
+              className="theme"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            >
+              {theme === 'dark' ? '☀' : '☾'}
+            </button>
+          </div>
         </div>
       </header>
 
-      {page === 'people' ? (
+      {page === 'login' ? (
+        <LoginPage
+          students={peopleData}
+          loading={loading}
+          onLoginSuccess={handleLoginSuccess}
+          onBack={() => { window.location.hash = 'top'; }}
+        />
+      ) : page === 'vault' ? (
+        currentUser ? (
+          <ExclusiveVault
+            currentUser={currentUser}
+            students={people}
+            activityLogs={activityLogs}
+            onOpenProfile={(student) => openProfile(student, 'vault')}
+            onUpdateProfile={handleUpdateOwnProfile}
+            onLogout={handleLogout}
+            onBack={() => { window.location.hash = 'top'; }}
+          />
+        ) : (
+          <LoginPage
+            students={peopleData}
+            loading={loading}
+            onLoginSuccess={handleLoginSuccess}
+            onBack={() => { window.location.hash = 'top'; }}
+          />
+        )
+      ) : page === 'people' ? (
         <main className="wrap page">
           <a href="#top" className="btn small">← Back to magazine</a>
           <p className="note">{loading ? 'the whole batch' : `${people.length} faces, A to Z`}</p>
@@ -362,13 +659,45 @@ export default function App() {
               <p className="lede">{m.lede}</p>
               <div className="cta">
                 <a className="btn solid" href="#people">Meet the batch</a>
-                <a className="btn" href="#note">Read our note</a>
+                {currentUser ? (
+                  <a className="btn" href="#vault">Open Batch Vault ✨</a>
+                ) : (
+                  <a className="btn" href="#login">Student Login 🔒</a>
+                )}
               </div>
+
+              {/* Exclusive Status Banner */}
+              {currentUser ? (
+                <div className="vip-banner unlocked">
+                  <div>
+                    <span className="vip-tag">✨ Members Mode Unlocked</span>
+                    <strong>Welcome back, {currentUser.name}!</strong>
+                    <p>Full stories, high-res gallery, secret confessions &amp; live yearbook feed are unlocked.</p>
+                  </div>
+                  <a className="btn solid small" href="#vault">Enter Vault →</a>
+                </div>
+              ) : (
+                <div className="vip-banner locked">
+                  <div>
+                    <span className="vip-tag">🔒 Batch 2025–26 Exclusive</span>
+                    <strong>Are you in Class 12?</strong>
+                    <p>Log in with your assigned keyword to unlock secret confessions, batch wrapped stats &amp; full stories.</p>
+                  </div>
+                  <a className="btn small" href="#login">Login →</a>
+                </div>
+              )}
+
               <ul className="toc" aria-label="Inside this issue">
                 {siteData.contents.map((c) => (
                   <li key={c.to}><a href={`#${c.to}`}><b>{c.p}</b>{c.t}</a></li>
                 ))}
+                <li>
+                  <a href={currentUser ? '#vault' : '#login'}>
+                    <b>20</b>{currentUser ? 'The Batch Vault (Unlocked ✨)' : 'The Batch Vault (Members Only 🔒)'}
+                  </a>
+                </li>
               </ul>
+
               <div className="wall" ref={wallRef} aria-label="Last-day messages and Navodayan memories">
                 {siteData.wallScribbles.map((s, i) => (
                   <span key={s.text} style={{ '--c': s.color, '--r': s.rotate, '--i': i, ...(s.size ? { fontSize: s.size } : {}) }}>
@@ -418,13 +747,16 @@ export default function App() {
           <section id="stories" className="sec">
             <div className="wrap">
               <h2>Stories</h2>
-              <p className="sub">Moments from between the bells, told by us.</p>
-              <a className="feature" href="#stories" onClick={soon('story')}>
+              <p className="sub">
+                Moments from between the bells, told by us.
+                {!currentUser && ' (Log in to read full essays)'}
+              </p>
+              <a className="feature" href="#stories" onClick={openStory(feature)}>
                 <div className={`ph ${feature.colorClass}`}>
                   <img src={sized(feature.image, 800)} alt="" loading="lazy" onError={hide} />
                 </div>
                 <div className="fb">
-                  <span className="chip">{feature.category}</span>
+                  <span className="chip">{feature.category} {currentUser ? '· Unlocked ✨' : '· 🔒'}</span>
                   <h3>{feature.title}</h3>
                   <p>{feature.excerpt}</p>
                   <span className="by">{feature.author}</span>
@@ -432,7 +764,7 @@ export default function App() {
               </a>
               <div className="minis">
                 {minis.map((s) => (
-                  <a className="mini" key={s.id} href="#stories" onClick={soon('story')}>
+                  <a className="mini" key={s.id} href="#stories" onClick={openStory(s)}>
                     <div className={`ph ${s.colorClass}`}>
                       <img src={sized(s.image, 300)} alt="" loading="lazy" onError={hide} />
                     </div>
@@ -453,7 +785,7 @@ export default function App() {
               <p className="sub">Campus corners and small moments we want to keep.</p>
               <div className="snaps">
                 {siteData.photos.map((p) => (
-                  <a className="snap" key={p.caption} href="#photos" onClick={soon('photo')}>
+                  <a className="snap" key={p.caption} href="#photos" onClick={openPhoto(p)}>
                     <div className={`ph ${p.color}`}>
                       {p.image && <img src={sized(p.image, 600)} alt={p.caption} loading="lazy" onError={hide} />}
                     </div>
@@ -461,7 +793,11 @@ export default function App() {
                   </a>
                 ))}
               </div>
-              <div className="more"><a className="btn" href="#photos" onClick={soon('photo gallery')}>View all photos</a></div>
+              <div className="more">
+                <a className="btn" href={currentUser ? '#vault' : '#login'}>
+                  {currentUser ? 'Explore Batch Vault ✨' : 'Login for Exclusive Vault 🔒'}
+                </a>
+              </div>
             </div>
           </section>
 
@@ -471,7 +807,16 @@ export default function App() {
               <p className="sub">Poems, stories and sketches from the margins of our notebooks.</p>
               <div className="works">
                 {siteData.creativeWorks.map((w) => (
-                  <a className="paper work" key={w.title} href="#creative" onClick={soon(w.category.toLowerCase())}>
+                  <a
+                    className="paper work"
+                    key={w.title}
+                    href="#creative"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (!currentUser) say('Log in to read full creative works 🔒');
+                      else setReaderItem({ type: 'story', category: w.category, title: w.title, fullText: w.excerpt, author: w.author });
+                    }}
+                  >
                     <span className="tab">{w.category}</span>
                     {w.artColor && <div className={`ph art ${w.artColor}`} />}
                     <h3>{w.title}</h3>
@@ -489,7 +834,6 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <div className="more"><a className="btn" href="#creative" onClick={soon('creative work')}>View all work</a></div>
             </div>
           </section>
         </main>
@@ -499,12 +843,48 @@ export default function App() {
         <div className="wrap">
           <p className="bye">{m.footerBye}</p>
           <p className="sign">{m.footerSign}</p>
-          <nav aria-label="Footer">{links.slice(1).map(navLink)}</nav>
+          <nav aria-label="Footer">
+            {links.slice(1).map(navLink)}
+            <a href={currentUser ? '#vault' : '#login'}>{currentUser ? 'Batch Vault' : 'Student Login'}</a>
+          </nav>
           <p className="fine">{m.finePrint}</p>
         </div>
       </footer>
 
-      <nav className="dock" aria-label="Quick navigation">{links.map(navLink)}</nav>
+      <nav className="dock" aria-label="Quick navigation">
+        {links.slice(0, 4).map(navLink)}
+        <a href={currentUser ? '#vault' : '#login'} className={page === 'vault' || page === 'login' ? 'on' : ''}>
+          {currentUser ? 'Vault' : 'Login'}
+        </a>
+      </nav>
+
+      {/* Unlocked Story / Photo Reader Modal for Logged-in Students */}
+      {readerItem && (
+        <>
+          <div className="scrim" onClick={() => setReaderItem(null)} />
+          <div className="reader-modal" role="dialog" aria-modal="true" aria-label={readerItem.title || readerItem.caption}>
+            <button type="button" className="x" onClick={() => setReaderItem(null)} aria-label="Close">×</button>
+            {readerItem.image && (
+              <div className={`ph reader-img ${readerItem.colorClass || readerItem.color || 'c1'}`}>
+                <img src={sized(readerItem.image, 1200)} alt="" />
+              </div>
+            )}
+            {readerItem.type === 'story' ? (
+              <div className="reader-body">
+                <span className="chip">{readerItem.category}</span>
+                <h3>{readerItem.title}</h3>
+                <p className="by">{readerItem.author}</p>
+                <p className="reader-text">{readerItem.fullText || readerItem.excerpt}</p>
+              </div>
+            ) : (
+              <div className="reader-body">
+                <p className="hand">{readerItem.caption}</p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
       <div className={`toast ${toastOn ? 'on' : ''}`} role="status" aria-live="polite">{toast}</div>
     </div>
   );
