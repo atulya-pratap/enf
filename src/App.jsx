@@ -127,6 +127,15 @@ const getRollNumber = (p) => {
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(r).trim();
 };
 
+const getHouseClass = (house) => {
+  const h = String(house || '').trim().toLowerCase();
+  if (h.includes('aravali')) return 'house-aravali';
+  if (h.includes('nilgiri')) return 'house-nilgiri';
+  if (h.includes('shivalik')) return 'house-shivalik';
+  if (h.includes('udaygiri')) return 'house-udaygiri';
+  return '';
+};
+
 const getStudentSlug = (p) => String(p?.id ?? p?.name ?? '').trim();
 
 const stripSecret = (student) => {
@@ -203,7 +212,7 @@ export default function App() {
   });
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [topPfpBad, setTopPfpBad] = useState(false);
-  const [readerItem, setReaderItem] = useState(null); // Unlocked story/photo reader for logged-in members
+  const [readerItem, setReaderItem] = useState(null);
 
   const wallRef = useRef(null);
   const userMenuRef = useRef(null);
@@ -217,7 +226,7 @@ export default function App() {
     try { localStorage.setItem('theme', theme); } catch {}
   }, [theme]);
 
-  // Hash router: #profile/<id>, #login, #vault, #people, or #top
+  // Hash router: #profile/<id>, #login, #vault, #vault/edit, #people, or #top
   const readHash = () => window.location.hash.replace(/^#\/?/, '');
   const [hash, setHash] = useState(readHash);
   useEffect(() => {
@@ -230,12 +239,14 @@ export default function App() {
   }, []);
 
   const isProfile = hash.startsWith('profile/');
+  const isVault = hash === 'vault' || hash.startsWith('vault/');
+  const vaultTab = hash.startsWith('vault/') ? hash.slice('vault/'.length) : 'confessions';
   const profileSlug = isProfile ? decodeURIComponent(hash.slice('profile/'.length)) : null;
   const page = isProfile
     ? 'profile'
     : hash === 'login'
       ? 'login'
-      : hash === 'vault'
+      : isVault
         ? 'vault'
         : hash === 'people'
           ? 'people'
@@ -251,16 +262,23 @@ export default function App() {
     return () => clearTimeout(t);
   }, [hash, page]);
 
-  // Close user menu on outside click
+  // Close PFP dropdown on outside click/tap or Escape
   useEffect(() => {
     if (!userMenuOpen) return undefined;
-    const onDocClick = (e) => {
+    const onPointerDown = (e) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
         setUserMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setUserMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [userMenuOpen]);
 
   // Fetch students from Supabase
@@ -279,7 +297,7 @@ export default function App() {
     })();
   }, []);
 
-  // Fetch activity logs when a student is logged in
+  // Fetch activity logs when logged in
   useEffect(() => {
     if (!currentUserId) {
       setActivityLogs([]);
@@ -359,7 +377,6 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toastOn, toast]);
 
-  // Verify password against Supabase student row
   const handleLoginSuccess = async (candidate, enteredPassword) => {
     let validRecord = null;
 
@@ -390,13 +407,15 @@ export default function App() {
     window.location.hash = 'vault';
   };
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     setCurrentUserId('');
     setUserMenuOpen(false);
     try { localStorage.removeItem(SESSION_KEY); } catch {}
     say('Signed out');
-    if (page === 'vault') window.location.hash = 'top';
-  };
+    if (window.location.hash.startsWith('#vault')) {
+      window.location.hash = 'top';
+    }
+  }, [say]);
 
   const handleUpdateOwnProfile = async (updates) => {
     if (!currentUser) return;
@@ -420,6 +439,7 @@ export default function App() {
   };
 
   const openProfile = useCallback((person, fromSection) => {
+    setUserMenuOpen(false);
     setReturnHash(fromSection);
     window.location.hash = `profile/${encodeURIComponent(getStudentSlug(person))}`;
   }, []);
@@ -476,6 +496,17 @@ export default function App() {
         theme={theme}
         currentUser={currentUser}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        onOpenMyProfile={() => currentUser && openProfile(currentUser, 'people')}
+        onOpenVault={(tabName) => {
+          window.location.hash = tabName ? `vault/${tabName}` : 'vault';
+        }}
+        onOpenPeople={() => {
+          window.location.hash = 'people';
+        }}
+        onOpenLogin={() => {
+          window.location.hash = 'login';
+        }}
+        onLogout={handleLogout}
         onBack={closeProfile}
         onStep={stepProfile}
       />
@@ -487,6 +518,7 @@ export default function App() {
     <a key={label} href={href} className={pg && pg === page ? 'on' : ''}>{label}</a>
   );
   const topPfpUrl = currentUser && !topPfpBad ? getPhotoUrl(currentUser) : null;
+  const currentUserRoll = currentUser ? getRollNumber(currentUser) : null;
 
   return (
     <div id="top" className="app">
@@ -500,15 +532,26 @@ export default function App() {
             </a>
           </nav>
 
-          {/* Right-side Header Actions: Login OR User PFP + Theme Button */}
+          {/* Right-side Header Actions: Theme Button on Left, PFP / Login on Right */}
           <div className="bar-actions">
+            <button
+              type="button"
+              className="theme"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              <span>{theme === 'dark' ? '☀' : '☾'}</span>
+            </button>
+
             {currentUser ? (
               <div className="user-menu-wrap" ref={userMenuRef}>
                 <button
                   type="button"
-                  className="pfp-btn"
+                  className={`pfp-btn ${userMenuOpen ? 'open' : ''}`}
                   onClick={() => setUserMenuOpen((o) => !o)}
                   aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
                   aria-label={`${currentUser.name} account menu`}
                   title={currentUser.name}
                 >
@@ -519,43 +562,112 @@ export default function App() {
                       onError={() => setTopPfpBad(true)}
                     />
                   ) : (
-                    <span>{currentUser['pfp emoji'] || currentUser.name.charAt(0).toUpperCase()}</span>
+                    <span>{currentUser.name.charAt(0).toUpperCase()}</span>
                   )}
+                  <i className="pfp-dot" aria-hidden="true" />
                 </button>
 
                 {userMenuOpen && (
                   <div className="user-dropdown" role="menu">
                     <div className="ud-head">
-                      <strong>{currentUser.name}</strong>
-                      <small>
-                        {[currentUser.house, currentUser.section ? `XII ${currentUser.section}` : '']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </small>
+                      <div className="ud-av">
+                        {topPfpUrl ? (
+                          <img src={topPfpUrl} alt="" />
+                        ) : (
+                          <span>{currentUser.name.charAt(0).toUpperCase()}</span>
+                        )}
+                      </div>
+                      <div className="ud-info">
+                        <strong>{currentUser.name}</strong>
+                        <div className="ud-badges">
+                          {currentUser.house && (
+                            <span className={`ud-pill ${getHouseClass(currentUser.house)}`}>
+                              {currentUser.house}
+                            </span>
+                          )}
+                          <span className="ud-pill">
+                            XII {currentUser.section || ''}{currentUserRoll ? ` · #${currentUserRoll}` : ''}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setUserMenuOpen(false);
-                        openProfile(currentUser, page === 'home' ? 'top' : page);
-                      }}
-                    >
-                      ✨ My Cosmic Profile
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setUserMenuOpen(false);
-                        window.location.hash = 'vault';
-                      }}
-                    >
-                      🔐 Batch Vault (Exclusive)
-                    </button>
-                    <button type="button" role="menuitem" className="ud-out" onClick={handleLogout}>
-                      Log out
-                    </button>
+
+                    <div className="ud-list">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ud-item"
+                        onClick={() => openProfile(currentUser, page === 'home' ? 'top' : page)}
+                      >
+                        <span className="ud-ico">✨</span>
+                        <span className="ud-txt">
+                          <b>My Cosmic Profile</b>
+                          <small>View your full yearbook page</small>
+                        </span>
+                        <span className="ud-arr">›</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ud-item"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          window.location.hash = 'vault/edit';
+                        }}
+                      >
+                        <span className="ud-ico">✍️</span>
+                        <span className="ud-txt">
+                          <b>Edit My Card</b>
+                          <small>Bio, quote, song &amp; confession</small>
+                        </span>
+                        <span className="ud-arr">›</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ud-item"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          window.location.hash = 'vault';
+                        }}
+                      >
+                        <span className="ud-ico">🔐</span>
+                        <span className="ud-txt">
+                          <b>Batch Vault</b>
+                          <small>Confessions, Wrapped &amp; live feed</small>
+                        </span>
+                        <span className="ud-arr">›</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ud-item"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          window.location.hash = 'people';
+                        }}
+                      >
+                        <span className="ud-ico">🎓</span>
+                        <span className="ud-txt">
+                          <b>All Classmates</b>
+                          <small>Browse all {people.length} batchmates</small>
+                        </span>
+                        <span className="ud-arr">›</span>
+                      </button>
+                    </div>
+
+                    <div className="ud-foot">
+                      <button type="button" role="menuitem" className="ud-item ud-out" onClick={handleLogout}>
+                        <span className="ud-ico">🚪</span>
+                        <span className="ud-txt">
+                          <b>Log Out</b>
+                          <small>Sign out of {currentUser.name.split(' ')[0]}</small>
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -571,14 +683,6 @@ export default function App() {
                 Login
               </a>
             )}
-
-            <button
-              className="theme"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            >
-              {theme === 'dark' ? '☀' : '☾'}
-            </button>
           </div>
         </div>
       </header>
@@ -596,6 +700,7 @@ export default function App() {
             currentUser={currentUser}
             students={people}
             activityLogs={activityLogs}
+            initialTab={vaultTab}
             onOpenProfile={(student) => openProfile(student, 'vault')}
             onUpdateProfile={handleUpdateOwnProfile}
             onLogout={handleLogout}
@@ -666,7 +771,6 @@ export default function App() {
                 )}
               </div>
 
-              {/* Exclusive Status Banner */}
               {currentUser ? (
                 <div className="vip-banner unlocked">
                   <div>
@@ -858,7 +962,7 @@ export default function App() {
         </a>
       </nav>
 
-      {/* Unlocked Story / Photo Reader Modal for Logged-in Students */}
+      {/* Unlocked Story / Photo Reader Modal */}
       {readerItem && (
         <>
           <div className="scrim" onClick={() => setReaderItem(null)} />
