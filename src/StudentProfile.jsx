@@ -79,25 +79,31 @@ export default function StudentProfile({
   theme,
   currentUser,
   onToggleTheme,
+  onOpenMyProfile,
+  onOpenVault,
+  onOpenPeople,
+  onOpenLogin,
+  onLogout,
   onBack,
   onStep,
 }) {
   const canvasRef = useRef(null);
   const avatarRef = useRef(null);
   const termRef = useRef(null);
+  const userMenuRef = useRef(null);
 
   const [progress, setProgress] = useState(0);
   const [imgFailed, setImgFailed] = useState(false);
+  const [topPfpBad, setTopPfpBad] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [pfpOpen, setPfpOpen] = useState(false);
   const [flipped, setFlipped] = useState(false);
   const [typedDream, setTypedDream] = useState('');
   const [termVisible, setTermVisible] = useState(false);
 
-  // Classmate yearbook wall notes state
   const [wallNotes, setWallNotes] = useState([]);
   const [noteText, setNoteText] = useState('');
 
-  // Song player state
   const isRiyaSitaare =
     clean(person.name).toLowerCase() === 'riya rai' &&
     clean(person.favourite_song).toLowerCase().includes('sitaare');
@@ -112,7 +118,6 @@ export default function StudentProfile({
   const ytReadyRef = useRef(false);
   const startedOnceRef = useRef(false);
 
-  // Vibes reaction counts
   const studentKey = clean(person.id ?? person.name ?? 'student');
   const defaultVibes = useMemo(() => {
     if (clean(person.name).toLowerCase() === 'riya rai') {
@@ -130,7 +135,6 @@ export default function StudentProfile({
   const [vibes, setVibes] = useState(defaultVibes);
   const [poppedKey, setPoppedKey] = useState(null);
 
-  // Load Google Fonts for profile
   useEffect(() => {
     if (!document.querySelector(`link[href="${PROFILE_FONTS}"]`)) {
       const l = document.createElement('link');
@@ -140,11 +144,26 @@ export default function StudentProfile({
     }
   }, []);
 
-  // Reset per-student interactive states when switching classmates
+  useEffect(() => {
+    setTopPfpBad(false);
+  }, [currentUser?.id, currentUser?.photo_url]);
+
+  useEffect(() => {
+    if (!userMenuOpen) return undefined;
+    const onPointer = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointer);
+    return () => document.removeEventListener('pointerdown', onPointer);
+  }, [userMenuOpen]);
+
   useEffect(() => {
     window.scrollTo({ top: 0 });
     setImgFailed(false);
     setPfpOpen(false);
+    setUserMenuOpen(false);
     setFlipped(false);
     setTypedDream('');
     setTermVisible(false);
@@ -170,24 +189,23 @@ export default function StudentProfile({
     }
   }, [studentKey, defaultVibes, person.favourite_song, START_SEC, DEFAULT_DUR]);
 
-  // Keyboard navigation (Escape closes lightbox or goes back; Left/Right switches student)
   useEffect(() => {
     const onKey = (e) => {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === 'Escape') {
-        if (pfpOpen) setPfpOpen(false);
+        if (userMenuOpen) setUserMenuOpen(false);
+        else if (pfpOpen) setPfpOpen(false);
         else onBack();
-      } else if (!pfpOpen && total > 1) {
+      } else if (!pfpOpen && !userMenuOpen && total > 1) {
         if (e.key === 'ArrowRight') onStep(1);
         if (e.key === 'ArrowLeft') onStep(-1);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [pfpOpen, onBack, onStep, total]);
+  }, [pfpOpen, userMenuOpen, onBack, onStep, total]);
 
-  // Body scroll lock when full-size photo modal is open
   useEffect(() => {
     document.body.style.overflow = pfpOpen ? 'hidden' : '';
     return () => {
@@ -195,7 +213,6 @@ export default function StudentProfile({
     };
   }, [pfpOpen]);
 
-  // Scroll progress bar
   useEffect(() => {
     const onScroll = () => {
       const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
@@ -206,7 +223,6 @@ export default function StudentProfile({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Twinkling starfield canvas
   useEffect(() => {
     const cv = canvasRef.current;
     if (!cv) return undefined;
@@ -252,7 +268,6 @@ export default function StudentProfile({
     };
   }, [theme]);
 
-  // Scroll reveal for .rv blocks + terminal trigger
   useEffect(() => {
     const nodes = document.querySelectorAll('.sp-page .rv');
     if (!('IntersectionObserver' in window)) {
@@ -276,7 +291,6 @@ export default function StudentProfile({
     return () => io.disconnect();
   }, [studentKey]);
 
-  // Terminal typewriter effect
   const dreamText = clean(person.future_goal) || 'Making my mark in the world';
   useEffect(() => {
     if (!termVisible) return undefined;
@@ -292,7 +306,6 @@ export default function StudentProfile({
     return () => clearTimeout(timer);
   }, [termVisible, dreamText]);
 
-  // YouTube IFrame setup for Riya's Sitaare track
   useEffect(() => {
     if (!isRiyaSitaare) return undefined;
     const VIDEO_ID = 'nDjloeIB3Pc';
@@ -360,7 +373,6 @@ export default function StudentProfile({
     };
   }, [isRiyaSitaare, START_SEC]);
 
-  // Song progress ticker
   useEffect(() => {
     if (!isPlaying) return undefined;
     const id = window.setInterval(() => {
@@ -506,7 +518,6 @@ export default function StudentProfile({
     } catch {}
   };
 
-  // Extract & format student fields
   const fullName = clean(person.name) || 'Navodayan';
   const firstName = fullName.split(/\s+/)[0];
   const photoUrl = getPhotoUrl(person);
@@ -559,12 +570,13 @@ export default function StudentProfile({
     .join(' · ');
 
   const songYoutubeQuery = encodeURIComponent(`${favSong} song`);
+  const topUserPfp = currentUser && !topPfpBad ? getPhotoUrl(currentUser) : null;
 
   return (
     <div className="sp-page" data-sp-theme={theme}>
       <i className="sp-pg" style={{ width: `${progress}%` }} />
 
-      {/* Top Navigation Bar */}
+      {/* Top Navigation Bar: Back | Switcher | Theme Toggle + PFP on Right */}
       <div className="sp-top-bar">
         <button type="button" className="sp-pill-btn" onClick={onBack} aria-label="Back to magazine">
           ← Back
@@ -594,14 +606,156 @@ export default function StudentProfile({
           </div>
         )}
 
-        <button
-          type="button"
-          className="sp-tg"
-          onClick={onToggleTheme}
-          aria-label="Switch day and night theme"
-        >
-          {theme === 'dark' ? '☀️' : '🌙'}
-        </button>
+        <div className="sp-right-actions">
+          <button
+            type="button"
+            className="sp-tg"
+            onClick={onToggleTheme}
+            aria-label="Switch day and night theme"
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <span>{theme === 'dark' ? '☀️' : '🌙'}</span>
+          </button>
+
+          {currentUser ? (
+            <div className="sp-user-wrap" ref={userMenuRef}>
+              <button
+                type="button"
+                className={`sp-pfp-btn ${userMenuOpen ? 'open' : ''}`}
+                onClick={() => setUserMenuOpen((o) => !o)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                aria-label={`${currentUser.name} account menu`}
+                title={currentUser.name}
+              >
+                {topUserPfp ? (
+                  <img
+                    src={topUserPfp}
+                    alt={currentUser.name}
+                    onError={() => setTopPfpBad(true)}
+                  />
+                ) : (
+                  <span>{currentUser.name.charAt(0).toUpperCase()}</span>
+                )}
+                <i className="sp-pfp-dot" aria-hidden="true" />
+              </button>
+
+              {userMenuOpen && (
+                <div className="sp-dropdown" role="menu">
+                  <div className="sp-dd-head">
+                    <div className="sp-dd-av">
+                      {topUserPfp ? (
+                        <img src={topUserPfp} alt="" />
+                      ) : (
+                        <span>{currentUser.name.charAt(0).toUpperCase()}</span>
+                      )}
+                    </div>
+                    <div className="sp-dd-info">
+                      <strong>{currentUser.name}</strong>
+                      <small>
+                        {[currentUser.house ? `${currentUser.house} House` : '', currentUser.section ? `XII ${currentUser.section}` : '']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                    </div>
+                  </div>
+
+                  <div className="sp-dd-list">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenMyProfile?.();
+                      }}
+                    >
+                      <span className="sp-dd-ico">✨</span>
+                      <span className="sp-dd-txt">
+                        <b>My Cosmic Profile</b>
+                        <small>Open your yearbook page</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenVault?.('edit');
+                      }}
+                    >
+                      <span className="sp-dd-ico">✍️</span>
+                      <span className="sp-dd-txt">
+                        <b>Edit My Card</b>
+                        <small>Bio, quote, song &amp; confession</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenVault?.('confessions');
+                      }}
+                    >
+                      <span className="sp-dd-ico">🔐</span>
+                      <span className="sp-dd-txt">
+                        <b>Batch Vault</b>
+                        <small>Confessions, Wrapped &amp; feed</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenPeople?.();
+                      }}
+                    >
+                      <span className="sp-dd-ico">🎓</span>
+                      <span className="sp-dd-txt">
+                        <b>All Classmates</b>
+                        <small>Browse the whole batch</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+                  </div>
+
+                  <div className="sp-dd-foot">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item sp-dd-out"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onLogout?.();
+                      }}
+                    >
+                      <span className="sp-dd-ico">🚪</span>
+                      <span className="sp-dd-txt">
+                        <b>Log Out</b>
+                        <small>Sign out of {currentUser.name.split(' ')[0]}</small>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button type="button" className="sp-pill-btn sp-login-pill" onClick={onOpenLogin}>
+              Login
+            </button>
+          )}
+        </div>
       </div>
 
       <canvas ref={canvasRef} className="sp-sky" />
@@ -901,7 +1055,6 @@ export default function StudentProfile({
               </div>
             )}
 
-            {/* Cosmic Song Player Card */}
             {favSong && (
               <div className={`sp-cosmic-card sp-song-card ${isPlaying ? 'playing' : ''}`}>
                 <div className="sp-song-main">
@@ -979,7 +1132,6 @@ export default function StudentProfile({
               </div>
             )}
 
-            {/* Blooming Quote Card */}
             {favQuote && (
               <div className="sp-card sp-bloom rv">
                 <div className="sp-fl">🌸</div>
@@ -988,7 +1140,6 @@ export default function StudentProfile({
               </div>
             )}
 
-            {/* 3D Flip Hidden Talent Card */}
             {hiddenTalent && (
               <div
                 className={`sp-flip ${flipped ? 'on' : ''}`}
