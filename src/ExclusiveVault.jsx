@@ -18,15 +18,21 @@ export default function ExclusiveVault({
   currentUser,
   students,
   activityLogs,
+  initialTab = 'confessions',
   onOpenProfile,
   onUpdateProfile,
   onLogout,
   onBack,
 }) {
-  const [tab, setTab] = useState('confessions');
+  const [tab, setTab] = useState(initialTab);
   const [houseFilter, setHouseFilter] = useState('All');
 
-  // Self-service profile editor state
+  useEffect(() => {
+    if (['confessions', 'wrapped', 'activity', 'edit'].includes(initialTab)) {
+      setTab(initialTab);
+    }
+  }, [initialTab]);
+
   const [form, setForm] = useState({
     bio: clean(currentUser.bio),
     favourite_quote: clean(currentUser.favourite_quote),
@@ -50,7 +56,6 @@ export default function ExclusiveVault({
     });
   }, [currentUser]);
 
-  // 1. Secret Confessions & Nicknames (anything_else / anything_else_brief)
   const confessions = useMemo(() => {
     return students
       .filter((s) => {
@@ -64,12 +69,10 @@ export default function ExclusiveVault({
       .sort((a, b) => clean(b.anything_else_brief).length - clean(a.anything_else_brief).length);
   }, [students, houseFilter]);
 
-  // 2. Batch Wrapped Analytics
   const stats = useMemo(() => {
     const total = students.length;
     const maths = students.filter((s) => clean(s.section).toLowerCase() === 'maths').length;
     const bio = students.filter((s) => clean(s.section).toLowerCase() === 'bio').length;
-    const filled = students.filter((s) => clean(s.bio) || clean(s.navodaya_means) || clean(s.favourite_quote)).length;
 
     const houseCounts = ['Aravali', 'Nilgiri', 'Shivalik', 'Udaygiri'].map((h) => ({
       name: h,
@@ -84,7 +87,7 @@ export default function ExclusiveVault({
       `${clean(s.favourite_jnv_memory)} ${clean(s.navodaya_means)}`.toLowerCase().includes('magg')
     ).length;
 
-    return { total, maths, bio, filled, houseCounts, doctors, engineers, maggieMentions };
+    return { total, maths, bio, houseCounts, doctors, engineers, maggieMentions };
   }, [students]);
 
   const handleSave = async (e) => {
@@ -110,14 +113,13 @@ export default function ExclusiveVault({
         </button>
       </div>
 
-      {/* Member Pass Header */}
       <section className="vault-hero">
         <div className="vault-pass">
           <div className="vault-av">
             {pfp ? (
               <img src={pfp} alt={currentUser.name} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
             ) : (
-              <span>{currentUser['pfp emoji'] || currentUser.name.charAt(0)}</span>
+              <span>{currentUser.name.charAt(0)}</span>
             )}
           </div>
           <div className="vault-id">
@@ -146,7 +148,6 @@ export default function ExclusiveVault({
         </div>
       </section>
 
-      {/* Vault Tabs */}
       <div className="vault-tabs" role="tablist" aria-label="Exclusive content sections">
         <button
           type="button"
@@ -186,7 +187,6 @@ export default function ExclusiveVault({
         </button>
       </div>
 
-      {/* TAB 1: Secret Confessions & Nicknames */}
       {tab === 'confessions' && (
         <section className="vault-sec">
           <div className="vault-sec-head">
@@ -232,7 +232,6 @@ export default function ExclusiveVault({
         </section>
       )}
 
-      {/* TAB 2: Batch Wrapped 2025-26 */}
       {tab === 'wrapped' && (
         <section className="vault-sec">
           <h3>Batch of 2025–26 · By the Numbers</h3>
@@ -277,7 +276,6 @@ export default function ExclusiveVault({
         </section>
       )}
 
-      {/* TAB 3: Live Activity Logs */}
       {tab === 'activity' && (
         <section className="vault-sec">
           <h3>Live Yearbook Updates</h3>
@@ -331,7 +329,6 @@ export default function ExclusiveVault({
         </section>
       )}
 
-      {/* TAB 4: Edit My Own Yearbook Entry */}
       {tab === 'edit' && (
         <section className="vault-sec">
           <h3>Update Your Yearbook Card</h3>
