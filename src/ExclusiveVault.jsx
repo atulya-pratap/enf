@@ -14,6 +14,63 @@ const formatTimeAgo = (iso) => {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
+function ConfessionCard({ student, onOpenProfile }) {
+  const [expanded, setExpanded] = useState(false);
+  const title = clean(student.anything_else) || 'Yearbook Note';
+  const brief = clean(student.anything_else_brief);
+  const isLong = brief.length > 260;
+  const shownText = isLong && !expanded ? `${brief.slice(0, 260).trim()}…` : brief;
+
+  const metaLine = [
+    student.house ? `${student.house} House` : '',
+    student.section ? `XII ${student.section}` : '',
+    student.roll_no ? `Roll ${String(student.roll_no).replace(/\.0$/, '')}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <article className="paper confess-card">
+      <div className="confess-top">
+        <span className="confess-badge">
+          {student.qt_emoji || '✨'} {student.house || student.section || 'Batch 2025–26'}
+        </span>
+      </div>
+
+      <h4>{title}</h4>
+
+      {brief && (
+        <>
+          <p className="confess-body">{shownText}</p>
+          {isLong && (
+            <button
+              type="button"
+              className="confess-more-btn"
+              onClick={() => setExpanded((e) => !e)}
+            >
+              {expanded ? 'Show less ↑' : 'Read full confession ↓'}
+            </button>
+          )}
+        </>
+      )}
+
+      <div className="confess-foot">
+        <div className="confess-author">
+          <span className="hand">— {student.name}</span>
+          {metaLine && <small>{metaLine}</small>}
+        </div>
+        <button
+          type="button"
+          className="btn small confess-open-btn"
+          onClick={() => onOpenProfile(student)}
+        >
+          Open Profile →
+        </button>
+      </div>
+    </article>
+  );
+}
+
 export default function ExclusiveVault({
   currentUser,
   students,
@@ -37,6 +94,8 @@ export default function ExclusiveVault({
     bio: clean(currentUser.bio),
     favourite_quote: clean(currentUser.favourite_quote),
     favourite_song: clean(currentUser.favourite_song),
+    yt_link: clean(currentUser.yt_link),
+    yt_time: clean(currentUser.yt_time),
     future_goal: clean(currentUser.future_goal),
     instagram: clean(currentUser.instagram),
     anything_else: clean(currentUser.anything_else),
@@ -49,6 +108,8 @@ export default function ExclusiveVault({
       bio: clean(currentUser.bio),
       favourite_quote: clean(currentUser.favourite_quote),
       favourite_song: clean(currentUser.favourite_song),
+      yt_link: clean(currentUser.yt_link),
+      yt_time: clean(currentUser.yt_time),
       future_goal: clean(currentUser.future_goal),
       instagram: clean(currentUser.instagram),
       anything_else: clean(currentUser.anything_else),
@@ -106,7 +167,7 @@ export default function ExclusiveVault({
     <main className="wrap page vault-page">
       <div className="vault-top-row">
         <a href="#top" className="btn small" onClick={(e) => { e.preventDefault(); onBack(); }}>
-          ← Back to magazine
+          ← Back
         </a>
         <button type="button" className="btn small" onClick={onLogout}>
           Log out
@@ -115,32 +176,34 @@ export default function ExclusiveVault({
 
       <section className="vault-hero">
         <div className="vault-pass">
-          <div className="vault-av">
-            {pfp ? (
-              <img src={pfp} alt={currentUser.name} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-            ) : (
-              <span>{currentUser.name.charAt(0)}</span>
-            )}
-          </div>
-          <div className="vault-id">
-            <span className="chip gold-chip">
-              {currentUser.qt_emoji || '✨'} Verified Batchmate · ID #{currentUser.id}
-            </span>
-            <h2>Welcome, {currentUser.name.split(' ')[0]}!</h2>
-            <p>
-              {[
-                currentUser.class ? `Class ${currentUser.class}` : '',
-                currentUser.section || '',
-                currentUser.house ? `${currentUser.house} House` : '',
-                currentUser.roll_no ? `Roll ${String(currentUser.roll_no).replace(/\.0$/, '')}` : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
+          <div className="vault-pass-top">
+            <div className="vault-av">
+              {pfp ? (
+                <img src={pfp} alt={currentUser.name} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+              ) : (
+                <span>{currentUser.name.charAt(0)}</span>
+              )}
+            </div>
+            <div className="vault-id">
+              <span className="chip gold-chip">
+                {currentUser.qt_emoji || '✨'} Verified · ID #{currentUser.id}
+              </span>
+              <h2>Welcome, {currentUser.name.split(' ')[0]}!</h2>
+              <p>
+                {[
+                  currentUser.class ? `Class ${currentUser.class}` : '',
+                  currentUser.section || '',
+                  currentUser.house ? `${currentUser.house} House` : '',
+                  currentUser.roll_no ? `Roll ${String(currentUser.roll_no).replace(/\.0$/, '')}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
           </div>
           <button
             type="button"
-            className="btn solid small"
+            className="btn solid small vault-profile-cta"
             onClick={() => onOpenProfile(currentUser)}
           >
             My Cosmic Page ↗
@@ -165,7 +228,7 @@ export default function ExclusiveVault({
           className={`vtab ${tab === 'wrapped' ? 'on' : ''}`}
           onClick={() => setTab('wrapped')}
         >
-          📊 Batch Wrapped
+          📊 Wrapped
         </button>
         <button
           type="button"
@@ -183,7 +246,7 @@ export default function ExclusiveVault({
           className={`vtab ${tab === 'edit' ? 'on' : ''}`}
           onClick={() => setTab('edit')}
         >
-          ✍️ Edit My Card
+          ✍️ Edit Card
         </button>
       </div>
 
@@ -194,7 +257,7 @@ export default function ExclusiveVault({
               <h3>Secret Confessions &amp; Nicknames</h3>
               <p className="sub">Unlocked only for logged-in classmates of JNV Varanasi.</p>
             </div>
-            <div className="house-pills">
+            <div className="house-pills" role="group" aria-label="Filter by house">
               {['All', 'Aravali', 'Nilgiri', 'Shivalik', 'Udaygiri'].map((h) => (
                 <button
                   key={h}
@@ -208,27 +271,17 @@ export default function ExclusiveVault({
             </div>
           </div>
 
-          <div className="confess-grid">
-            {confessions.map((s) => (
-              <article className="paper confess-card" key={s.id}>
-                <span className="tab">
-                  {s.qt_emoji || '✨'} {s.house || s.section}
-                </span>
-                <h4>{clean(s.anything_else) || 'Yearbook Note'}</h4>
-                {clean(s.anything_else_brief) && <p>{clean(s.anything_else_brief)}</p>}
-                <div className="confess-foot">
-                  <span className="hand">— {s.name}</span>
-                  <button
-                    type="button"
-                    className="btn small"
-                    onClick={() => onOpenProfile(s)}
-                  >
-                    Open Profile →
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
+          {confessions.length === 0 ? (
+            <div className="paper confess-card">
+              <p>No confessions posted for {houseFilter} House yet.</p>
+            </div>
+          ) : (
+            <div className="confess-grid">
+              {confessions.map((s) => (
+                <ConfessionCard key={s.id} student={s} onOpenProfile={onOpenProfile} />
+              ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -248,11 +301,11 @@ export default function ExclusiveVault({
             </div>
             <div className="stat-box">
               <strong>{stats.engineers} / {stats.doctors}</strong>
-              <span>Future Engineers / Doctors</span>
+              <span>Engineers / Doctors</span>
             </div>
             <div className="stat-box">
               <strong>{stats.maggieMentions}×</strong>
-              <span>Late-Night Maggi Mentions 🍜</span>
+              <span>Maggi Mentions 🍜</span>
             </div>
           </div>
 
@@ -282,7 +335,7 @@ export default function ExclusiveVault({
           <p className="sub">Recent changes recorded in the batch chronicle.</p>
 
           {activityLogs.length === 0 ? (
-            <div className="paper">
+            <div className="paper confess-card">
               <p>No activity logs synced yet.</p>
             </div>
           ) : (
@@ -363,6 +416,29 @@ export default function ExclusiveVault({
                   className="edit-input"
                   value={form.favourite_song}
                   onChange={(e) => setForm({ ...form, favourite_song: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="edit-row">
+              <div className="field">
+                <label>YouTube Link (yt_link)</label>
+                <input
+                  type="url"
+                  className="edit-input"
+                  placeholder="https://youtu.be/..."
+                  value={form.yt_link}
+                  onChange={(e) => setForm({ ...form, yt_link: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>Start Timestamp (yt_time)</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="e.g. 1:33"
+                  value={form.yt_time}
+                  onChange={(e) => setForm({ ...form, yt_time: e.target.value })}
                 />
               </div>
             </div>
