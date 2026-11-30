@@ -100,6 +100,7 @@ export default function StudentProfile({
   total,
   theme,
   currentUser,
+  submissions = [],
   onToggleTheme,
   onOpenMyProfile,
   onOpenVault,
@@ -159,6 +160,12 @@ export default function StudentProfile({
 
   const [vibes, setVibes] = useState(defaultVibes);
   const [poppedKey, setPoppedKey] = useState(null);
+
+  // All stories, photos & creative works created by this student
+  const studentWorks = useMemo(
+    () => submissions.filter((item) => String(item.student_id) === String(person.id)),
+    [submissions, person.id]
+  );
 
   useEffect(() => {
     if (!document.querySelector(`link[href="${PROFILE_FONTS}"]`)) {
@@ -317,7 +324,7 @@ export default function StudentProfile({
     );
     nodes.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [studentKey]);
+  }, [studentKey, studentWorks.length]);
 
   const dreamText = clean(person.future_goal) || 'Making my mark in the world';
   useEffect(() => {
@@ -568,7 +575,7 @@ export default function StudentProfile({
   const house = clean(person.house);
   const insta = parseInstagram(person.instagram);
 
-  // New columns: "pfp emoji" revolves around PFP, qt_emoji sits above favourite quote
+  // "pfp emoji" revolves around PFP, qt_emoji sits above favourite quote
   const pfpOrbitEmoji = clean(person['pfp emoji']) || '🌕';
   const quoteEmoji = clean(person.qt_emoji) || '🌸';
 
@@ -724,6 +731,23 @@ export default function StudentProfile({
                       <span className="sp-dd-txt">
                         <b>My Cosmic Profile</b>
                         <small>Open your yearbook page</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenVault?.('submit');
+                      }}
+                    >
+                      <span className="sp-dd-ico">🎨</span>
+                      <span className="sp-dd-txt">
+                        <b>Post Story / Art</b>
+                        <small>Publish under your profile</small>
                       </span>
                       <span className="sp-dd-arr">›</span>
                     </button>
@@ -1268,7 +1292,43 @@ export default function StudentProfile({
           </section>
         )}
 
-        {/* 06: Yearbook Wall Emoji Reactions */}
+        {/* Published Stories, Photos & Creative Works by this Student */}
+        {studentWorks.length > 0 && (
+          <section className="rv">
+            <h2>
+              <b>{nextSecNum()}</b>Published in The Chronicle
+            </h2>
+            <div className="sp-tl">
+              {studentWorks.map((work) => (
+                <div className="sp-card sp-it" key={work.id}>
+                  <h3>
+                    {work.section.toUpperCase()}
+                    {work.category ? ` · ${work.category}` : ''}
+                  </h3>
+                  {work.title && (
+                    <p style={{ fontWeight: 600, fontSize: 16, marginBottom: 6 }}>{work.title}</p>
+                  )}
+                  {work.image_url && (
+                    <img
+                      src={work.image_url}
+                      alt={work.title || work.excerpt || 'Student submission'}
+                      style={{
+                        width: '100%',
+                        borderRadius: 12,
+                        marginTop: 4,
+                        marginBottom: 8,
+                        display: 'block',
+                      }}
+                    />
+                  )}
+                  {(work.content || work.excerpt) && <p>{work.content || work.excerpt}</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Yearbook Wall Emoji Reactions */}
         <section className="rv">
           <div className="sp-cosmic-card sp-vibes-card">
             <div className="sp-vibes-kick">{nextSecNum()} // YEARBOOK WALL</div>
