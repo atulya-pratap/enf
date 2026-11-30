@@ -33,7 +33,35 @@ const siteData = {
     finePrint: 'Made with love by JNV Varanasi, Edition 2025-27.',
     submitUrl: '',
   },
-  // ... contents, wallScribbles, intro, peopleFallback stay the same ...
+  contents: [
+    { p: '02', t: 'A note from us', to: 'note' },
+    { p: '04', t: 'People of the batch', to: 'people-preview' },
+    { p: '08', t: 'Stories between the bells', to: 'stories' },
+    { p: '12', t: 'Campus in frames', to: 'photos' },
+    { p: '16', t: 'Creative margins', to: 'creative' },
+  ],
+  wallScribbles: [
+    { text: '5:30 AM PT whistle 🏃', color: '#ff6b6b', rotate: '-4deg' },
+    { text: 'Sunday gulab jamun > everything', color: '#feca57', rotate: '3deg' },
+    { text: 'JNV Varanasi · 2025–27', color: '#48dbfb', rotate: '-2deg', size: '1.15rem' },
+    { text: 'Night prep Maggi circles', color: '#1dd1a1', rotate: '4deg' },
+    { text: 'House Cup fever 🏆', color: '#ff9ff3', rotate: '-3deg' },
+    { text: 'Aravali · Nilgiri · Shivalik · Udaygiri', color: '#54a0ff', rotate: '2deg' },
+  ],
+  intro: {
+    greeting: 'Dear Batch of 2025–27,',
+    paragraphs: [
+      'Seven years and two final chapters later, it is hard to believe the bells are finally ringing for the last time at JNV Varanasi.',
+      'This magazine holds the faces, late-night prep notes, hostel corridors, and quiet moments between classes that turned classmates into family.',
+    ],
+    signOff: 'Forever Navodayans — Batch 2025–27',
+  },
+  peopleFallback: [
+    { id: '1', name: 'Ananya S.', class: 'XII', section: 'A', house: 'Aravali', roll_no: 1, quote: 'batch of 2025-27' },
+    { id: '2', name: 'Rahul M.', class: 'XII', section: 'A', house: 'Nilgiri', roll_no: 2, quote: 'mess duty survivor' },
+    { id: '3', name: 'Priya V.', class: 'XII', section: 'B', house: 'Shivalik', roll_no: 3, quote: 'midnight study circle' },
+    { id: '4', name: 'Aarav K.', class: 'XII', section: 'B', house: 'Udaygiri', roll_no: 4, quote: 'evening games captain' },
+  ],
   storiesFallback: [
     {
       id: 'f-1',
@@ -76,7 +104,28 @@ const siteData = {
     { id: 'p-4', excerpt: 'hostel corridor', image_url: '', color_class: 'c4' },
     { id: 'p-5', excerpt: 'the back bench', image_url: '', color_class: 'c2' },
   ],
-  // ... creativeFallback stays the same (you can also add image_url: '...' to any item there) ...
+  creativeFallback: [
+    {
+      id: 'c-1',
+      title: 'Last Bell Echoes',
+      category: 'Poem',
+      authorName: 'Kavya R.',
+      excerpt: 'Seven years folded into one final signature on a white shirt.',
+      content:
+        'Seven years folded into one final signature on a white shirt, and a gate we never thought we would walk out of without looking back.',
+      color_class: 'c5',
+    },
+    {
+      id: 'c-2',
+      title: 'Notes From the Back Bench',
+      category: 'Sketch & Prose',
+      authorName: 'Devansh T.',
+      excerpt: 'Every margin holds a doodle, a countdown to vacation, and a joke only our row understood.',
+      content:
+        'Every margin holds a doodle, a countdown to vacation, and a joke only our row understood while the chalk kept tapping on the board.',
+      color_class: 'c3',
+    },
+  ],
 };
 
 const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
@@ -281,7 +330,7 @@ export default function App() {
     };
   }, [userMenuOpen]);
 
-// Fetch students AND submissions from Supabase
+  // Fetch students AND submissions from Supabase
   useEffect(() => {
     (async () => {
       try {
@@ -474,7 +523,7 @@ export default function App() {
     }
   };
 
- const handleCreateSubmission = async (payload) => {
+  const handleCreateSubmission = async (payload) => {
     if (!currentUser) return;
     const studentIdValue = Number.isFinite(Number(currentUser.id))
       ? Number(currentUser.id)
