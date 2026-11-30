@@ -9,7 +9,7 @@ html{scroll-padding-top:72px;scroll-behavior:smooth;-webkit-text-size-adjust:100
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.6 var(--sans)}
 a{color:inherit}
 button{font:inherit;color:inherit;cursor:pointer}
-:is(a,button,input,textarea):focus-visible{outline:3px solid var(--red);outline-offset:3px}
+:is(a,button,input,textarea,select):focus-visible{outline:3px solid var(--red);outline-offset:3px}
 .app{min-height:100vh;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .wrap{max-width:720px;margin:0 auto;padding:0 16px}
 @media(min-width:480px){.wrap{padding:0 20px}}
@@ -74,6 +74,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ud-item.ud-out .ud-ico{background:rgba(217,45,58,.12);border-color:rgba(217,45,58,.25)}
 .ud-item.ud-out .ud-txt b{color:var(--red)}
 .ud-item.ud-out:hover{background:rgba(217,45,58,.12)}
+
+/* ---------- Linked Author Pill Badge ---------- */
+.author-pill{position:relative;z-index:3;display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:5px 11px 5px 6px;border:1.5px solid var(--ink);border-radius:99px;background:var(--card);color:var(--ink);font:700 .78rem/1 var(--sans);box-shadow:2px 2px 0 var(--ink);transition:transform .15s,box-shadow .15s}
+.author-pill:hover{transform:translateY(-1px)}
+.author-pill:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+.author-pill.compact{padding:4px 9px 4px 4px;font-size:.72rem;margin-top:8px}
+.author-av{width:24px;height:24px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--blue);color:var(--on-blue);font-weight:800;font-size:.74rem;flex-shrink:0}
+.author-pill.compact .author-av{width:20px;height:20px;font-size:.66rem}
+.author-av img{width:100%;height:100%;object-fit:cover;display:block}
+.author-meta{display:inline-flex;align-items:baseline;gap:5px;min-width:0}
+.author-meta b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.author-meta small{color:var(--muted);font-weight:600;font-size:.7rem}
 
 /* ---------- Bottom dock (mobile) ---------- */
 .dock{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:25;display:flex;gap:2px;padding:6px;transform:translateX(-50%);background:var(--card);border:2px solid var(--ink);border-radius:14px;box-shadow:3px 3px 0 var(--ink)}
@@ -171,14 +183,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* ---------- Photos: taped polaroids ---------- */
 .snaps{display:grid;grid-template-columns:1fr 1fr;gap:30px 16px;padding-top:12px}
-.snap{position:relative;display:block;padding:8px 8px 36px;background:#F1EEE6;color:#2B2F55;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.25),0 12px 18px -12px rgba(0,0,0,.5)}
+.snap{position:relative;display:block;padding:8px 8px 40px;background:#F1EEE6;color:#2B2F55;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.25),0 12px 18px -12px rgba(0,0,0,.5)}
 .snap::before{content:"";position:absolute;top:-10px;left:50%;z-index:2;width:64px;height:20px;margin-left:-32px;background:rgba(255,225,77,.75);transform:rotate(-3deg)}
 .snap:nth-child(odd){transform:rotate(-1.6deg)}
 .snap:nth-child(even){transform:rotate(1.4deg)}
 .snap:first-child{grid-column:span 2}
 .snap .ph{aspect-ratio:4/5}
 .snap:first-child .ph{aspect-ratio:16/10}
-.snap span{position:absolute;left:8px;right:8px;bottom:7px;text-align:center;font:700 1.2rem/1 var(--hand)}
+.snap span{position:absolute;left:8px;right:8px;bottom:9px;text-align:center;font:700 1.2rem/1 var(--hand)}
+.snap-author{position:absolute;top:14px;left:14px;z-index:3}
+.snap-author .author-pill{margin-top:0;background:rgba(255,255,255,.92);color:#141A3C}
 
 /* ---------- Creative work ---------- */
 .works{display:grid;gap:44px}
@@ -236,19 +250,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .vault-profile-cta{width:100%}
 .gold-chip{background:rgba(255,225,77,.18);color:var(--ink);border:1px solid var(--line)}
 
-/* 2x2 Grid on Mobile so all 4 Vault tabs fit cleanly without horizontal cut-off */
 .vault-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:22px}
 .vtab{min-height:42px;padding:0 10px;border:2px solid var(--ink);border-radius:10px;background:var(--card);font:700 .8rem/1.15 var(--sans);box-shadow:2px 2px 0 var(--ink);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtab.vtab-wide{grid-column:span 2}
 .vtab.on{background:var(--blue);color:var(--on-blue)}
 
 .vault-sec h3{margin:0 0 4px;font:800 clamp(1.35rem,5.5vw,1.65rem)/1.15 var(--sans);letter-spacing:-.03em}
+.vault-sec h4{margin:0 0 6px;font:800 1.15rem/1.2 var(--sans)}
 .vault-sec .sub{margin:0 0 14px;font-size:.9rem}
 .vault-sec-head{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
 .house-pills{display:flex;flex-wrap:wrap;gap:6px}
 .hpill{padding:7px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);font:600 .78rem/1 var(--sans)}
 .hpill.on{background:var(--ink);color:var(--bg)}
 
-/* Mobile-Optimized Confession Cards */
 .confess-grid{display:grid;gap:18px;margin-top:12px}
 .confess-card{padding:18px 16px 18px 34px;border-radius:14px;line-height:1.65;overflow-wrap:anywhere;word-break:break-word}
 .confess-card::before{left:20px}
@@ -291,7 +305,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .reader-modal .x{position:absolute;top:12px;right:12px;z-index:3;display:grid;place-items:center;width:40px;height:40px;border:2px solid var(--ink);border-radius:8px;background:var(--card);font-size:1.5rem}
 .reader-img{aspect-ratio:16/10;width:100%}
 .reader-body{padding:20px}
-.reader-body h3{margin:10px 0 4px;font:800 1.6rem/1.1 var(--sans)}
+.reader-body h3{margin:10px 0 6px;font:800 1.6rem/1.1 var(--sans)}
 .reader-text{margin:16px 0 0;line-height:1.7;white-space:pre-line}
 
 /* ---------- Footer & Toast ---------- */
@@ -311,7 +325,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   .minis,.edit-row{grid-template-columns:1fr 1fr}
   .vault-pass{flex-direction:row;align-items:center;justify-content:space-between;padding:18px}
   .vault-profile-cta{width:auto}
-  .vault-tabs{grid-template-columns:repeat(4,1fr)}
+  .vault-tabs{grid-template-columns:repeat(5,1fr)}
+  .vtab.vtab-wide{grid-column:auto}
   .confess-card{padding:24px 22px 22px 54px}
   .confess-card::before{left:36px}
   .confess-foot{flex-direction:row;align-items:center;justify-content:space-between}
