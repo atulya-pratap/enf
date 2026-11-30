@@ -17,14 +17,14 @@ const hide = (e) => { e.currentTarget.style.display = 'none'; e.currentTarget.pa
 const siteData = {
   meta: {
     brand: 'The Chronicle',
-    note: 'JNV Varanasi, 2025–26, with love',
-    sticker: 'Edition 2025–26',
-    headline: ['A year', 'worth', 'keeping.'],
+    note: 'JNV Varanasi, 2025-27, with love',
+    sticker: 'Edition 2025-27',
+    headline: ['Two years', 'worth', 'keeping.'],
     lede: 'A magazine of the people, places, and quiet spaces between the bells that made our school days ours.',
     cover: IMG('photo-1503676260728-1c00da094a0b', 1400),
-    footerBye: 'The year ends.',
+    footerBye: 'The batch ends.',
     footerSign: 'The memories don’t.',
-    finePrint: 'Made with love by JNV Varanasi, Edition 2025–26.',
+    finePrint: 'Made with love by JNV Varanasi, Edition 2025-27.',
     submitUrl: '',
   },
   contents: [
@@ -55,10 +55,10 @@ const siteData = {
     signOff: 'JNV Varanasi, with love',
   },
   peopleFallback: [
-    { id: 1, name: 'Aarav Sharma', role: 'School Captain', roll_no: 1, house: 'Shivalik', quote: 'lead by example' },
-    { id: 2, name: 'Neha Verma', role: 'Sports Secretary', roll_no: 3, house: 'Nilgiri', quote: 'leave it on the field' },
+    { id: 1, name: 'Atulya Pratap', role: 'Website designer', roll_no: 1, house: 'Shivalik', quote: 'lead by example' },
+    { id: 2, name: 'Tristi Kumari', role: 'Sports Secretary', roll_no: 3, house: 'Arawali', quote: 'leave it on the field' },
     { id: 3, name: 'Vikram R.', role: 'Cultural Secretary', roll_no: 4, house: 'Udaygiri', quote: 'art speaks' },
-    { id: 4, name: 'Ishita M.', role: 'Class XII', roll_no: 5, house: 'Aravali', quote: 'five more minutes' },
+    { id: 4, name: 'Krishna Parwal', role: 'Class XII', roll_no: 5, house: 'Shiwalik', quote: 'five more minutes' },
   ],
   storiesFallback: [
     {
@@ -152,7 +152,7 @@ const sortStudents = (list) =>
     return (a?.name || '').trim().localeCompare((b?.name || '').trim(), undefined, { sensitivity: 'base' });
   });
 
-const tagline = (p) => p.quote || p.favourite_quote || 'batch of 2025–26';
+const tagline = (p) => p.quote || p.favourite_quote || 'batch of 2025-27';
 
 function Photo({ person, w }) {
   const [bad, setBad] = useState(false);
@@ -426,7 +426,7 @@ export default function App() {
     } else if (page === 'vault') {
       document.title = `Batch Vault · ${m.brand}`;
     } else {
-      document.title = `${m.brand}: JNV Varanasi, Edition 2025–26`;
+      document.title = `${m.brand}: JNV Varanasi, Edition 2025-27`;
     }
     if (!document.querySelector(`link[href="${FONTS}"]`)) {
       const l = document.createElement('link');
@@ -906,7 +906,7 @@ export default function App() {
               ) : (
                 <div className="vip-banner locked">
                   <div>
-                    <span className="vip-tag">🔒 Batch 2025–26 Exclusive</span>
+                    <span className="vip-tag">🔒 Batch 2025-27 Exclusive</span>
                     <strong>Are you in Class 12?</strong>
                     <p>Log in with your assigned keyword to unlock secret confessions, batch wrapped stats &amp; publishing.</p>
                   </div>
