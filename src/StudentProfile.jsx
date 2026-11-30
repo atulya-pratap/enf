@@ -39,6 +39,28 @@ const parseInstagram = (raw) => {
   return { handle: `@${handle}`, url: `https://instagram.com/${encodeURIComponent(handle)}` };
 };
 
+const extractYouTubeId = (raw) => {
+  const s = clean(raw);
+  if (!s) return null;
+  const m = s.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/))([A-Za-z0-9_-]{11})/
+  );
+  if (m) return m[1];
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  return null;
+};
+
+const parseYtTime = (raw) => {
+  const s = clean(raw);
+  if (!s) return 0;
+  if (/^\d+$/.test(s)) return parseInt(s, 10);
+  const parts = s.split(':').map((p) => parseInt(p.trim(), 10));
+  if (parts.some((n) => Number.isNaN(n))) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+};
+
 const splitItems = (raw, allowSlash = false) => {
   const s = clean(raw).replace(/,+$/, '');
   if (!s) return [];
@@ -104,18 +126,21 @@ export default function StudentProfile({
   const [wallNotes, setWallNotes] = useState([]);
   const [noteText, setNoteText] = useState('');
 
-  const isRiyaSitaare =
-    clean(person.name).toLowerCase() === 'riya rai' &&
-    clean(person.favourite_song).toLowerCase().includes('sitaare');
-  const START_SEC = isRiyaSitaare ? 84 : 32;
-  const DEFAULT_DUR = isRiyaSitaare ? 206 : 214;
+  // Dynamic YouTube link & timestamp from Supabase columns (yt_link, yt_time)
+  const ytVideoId = useMemo(() => extractYouTubeId(person.yt_link), [person.yt_link]);
+  const startSec = useMemo(() => {
+    const parsed = parseYtTime(person.yt_time);
+    return parsed > 0 ? parsed : ytVideoId ? 0 : 30;
+  }, [person.yt_time, ytVideoId]);
+  const defaultDur = Math.max(210, startSec + 60);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [songStatus, setSongStatus] = useState('');
-  const [songPos, setSongPos] = useState(START_SEC);
-  const [songDur, setSongDur] = useState(DEFAULT_DUR);
+  const [songPos, setSongPos] = useState(startSec);
+  const [songDur, setSongDur] = useState(defaultDur);
   const ytPlayerRef = useRef(null);
   const ytReadyRef = useRef(false);
+  const pendingPlayRef = useRef(false);
   const startedOnceRef = useRef(false);
 
   const studentKey = clean(person.id ?? person.name ?? 'student');
@@ -159,6 +184,8 @@ export default function StudentProfile({
     return () => document.removeEventListener('pointerdown', onPointer);
   }, [userMenuOpen]);
 
+  const songLabel = clean(person.favourite_song) || (ytVideoId ? 'Favourite Track' : '');
+
   useEffect(() => {
     window.scrollTo({ top: 0 });
     setImgFailed(false);
@@ -168,10 +195,11 @@ export default function StudentProfile({
     setTypedDream('');
     setTermVisible(false);
     setIsPlaying(false);
-    setSongPos(START_SEC);
-    setSongDur(DEFAULT_DUR);
-    setSongStatus(`Paused • ${clean(person.favourite_song)}`);
+    setSongPos(startSec);
+    setSongDur(defaultDur);
+    setSongStatus(songLabel ? `Paused • ${songLabel}` : '');
     setNoteText('');
+    pendingPlayRef.current = false;
     startedOnceRef.current = false;
 
     try {
@@ -187,7 +215,7 @@ export default function StudentProfile({
     } catch {
       setWallNotes([]);
     }
-  }, [studentKey, defaultVibes, person.favourite_song, START_SEC, DEFAULT_DUR]);
+  }, [studentKey, defaultVibes, songLabel, startSec, defaultDur]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -306,14 +334,16 @@ export default function StudentProfile({
     return () => clearTimeout(timer);
   }, [termVisible, dreamText]);
 
+  // YouTube IFrame setup for ANY student who has a yt_link
   useEffect(() => {
-    if (!isRiyaSitaare) return undefined;
-    const VIDEO_ID = 'nDjloeIB3Pc';
+    if (!ytVideoId) return undefined;
 
     const initPlayer = () => {
-      if (!window.YT || !window.YT.Player || !document.getElementById('sp-yt-player')) return;
+      const mountEl = document.getElementById('sp-yt-player');
+      if (!window.YT || !window.YT.Player || !mountEl) return;
+
       ytPlayerRef.current = new window.YT.Player('sp-yt-player', {
-        videoId: VIDEO_ID,
+        videoId: ytVideoId,
         playerVars: {
           autoplay: 0,
           controls: 0,
@@ -322,32 +352,38 @@ export default function StudentProfile({
           modestbranding: 1,
           rel: 0,
           playsinline: 1,
-          start: START_SEC,
+          start: startSec,
         },
         events: {
           onReady: () => {
             ytReadyRef.current = true;
             const d = ytPlayerRef.current.getDuration();
             if (d > 0) setSongDur(d);
+            if (pendingPlayRef.current) {
+              pendingPlayRef.current = false;
+              startedOnceRef.current = true;
+              ytPlayerRef.current.seekTo(startSec, true);
+              ytPlayerRef.current.playVideo();
+            }
           },
           onStateChange: (e) => {
             if (e.data === window.YT.PlayerState.PLAYING) {
               setIsPlaying(true);
-              setSongStatus('Playing • Sitaare');
+              setSongStatus(`Playing • ${songLabel}`);
             } else if (e.data === window.YT.PlayerState.PAUSED) {
               setIsPlaying(false);
-              setSongStatus('Paused • Sitaare');
+              setSongStatus(`Paused • ${songLabel}`);
             } else if (e.data === window.YT.PlayerState.BUFFERING) {
-              setSongStatus('Loading… • Sitaare');
+              setSongStatus(`Loading… • ${songLabel}`);
             } else if (e.data === window.YT.PlayerState.ENDED) {
               setIsPlaying(false);
-              setSongPos(START_SEC);
-              setSongStatus('Paused • Sitaare');
+              setSongPos(startSec);
+              setSongStatus(`Paused • ${songLabel}`);
             }
           },
           onError: () => {
             setIsPlaying(false);
-            setSongStatus('YouTube unavailable');
+            setSongStatus('Stream blocked on embed');
           },
         },
       });
@@ -371,12 +407,12 @@ export default function StudentProfile({
       ytPlayerRef.current = null;
       ytReadyRef.current = false;
     };
-  }, [isRiyaSitaare, START_SEC]);
+  }, [ytVideoId, startSec, songLabel]);
 
   useEffect(() => {
     if (!isPlaying) return undefined;
     const id = window.setInterval(() => {
-      if (isRiyaSitaare && ytReadyRef.current && ytPlayerRef.current?.getCurrentTime) {
+      if (ytVideoId && ytReadyRef.current && ytPlayerRef.current?.getCurrentTime) {
         setSongPos(ytPlayerRef.current.getCurrentTime());
         const d = ytPlayerRef.current.getDuration();
         if (d > 0) setSongDur(d);
@@ -385,26 +421,31 @@ export default function StudentProfile({
       }
     }, 250);
     return () => clearInterval(id);
-  }, [isPlaying, isRiyaSitaare, songDur]);
+  }, [isPlaying, ytVideoId, songDur]);
 
   const handleTogglePlay = () => {
-    const title = clean(person.favourite_song);
-    if (isRiyaSitaare && ytReadyRef.current && ytPlayerRef.current) {
+    if (ytVideoId) {
+      if (!ytReadyRef.current || !ytPlayerRef.current) {
+        pendingPlayRef.current = !pendingPlayRef.current;
+        setSongStatus(pendingPlayRef.current ? `Loading… • ${songLabel}` : `Paused • ${songLabel}`);
+        return;
+      }
       const st = ytPlayerRef.current.getPlayerState();
       if (st === window.YT.PlayerState.PLAYING) {
         ytPlayerRef.current.pauseVideo();
       } else {
         if (!startedOnceRef.current) {
           startedOnceRef.current = true;
-          ytPlayerRef.current.seekTo(START_SEC, true);
+          ytPlayerRef.current.seekTo(startSec, true);
         }
         ytPlayerRef.current.playVideo();
       }
       return;
     }
+
     setIsPlaying((prev) => {
       const next = !prev;
-      setSongStatus(`${next ? 'Playing' : 'Paused'} • ${title}`);
+      setSongStatus(`${next ? 'Playing' : 'Paused'} • ${songLabel}`);
       return next;
     });
   };
@@ -414,13 +455,13 @@ export default function StudentProfile({
     const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
     const target = ratio * songDur;
     setSongPos(target);
-    if (isRiyaSitaare && ytReadyRef.current && ytPlayerRef.current) {
+    if (ytVideoId && ytReadyRef.current && ytPlayerRef.current) {
       startedOnceRef.current = true;
       ytPlayerRef.current.seekTo(target, true);
       ytPlayerRef.current.playVideo();
     } else {
       setIsPlaying(true);
-      setSongStatus(`Playing • ${clean(person.favourite_song)}`);
+      setSongStatus(`Playing • ${songLabel}`);
     }
   };
 
@@ -527,6 +568,10 @@ export default function StudentProfile({
   const house = clean(person.house);
   const insta = parseInstagram(person.instagram);
 
+  // New columns: "pfp emoji" revolves around PFP, qt_emoji sits above favourite quote
+  const pfpOrbitEmoji = clean(person['pfp emoji']) || '🌕';
+  const quoteEmoji = clean(person.qt_emoji) || '🌸';
+
   const bioLines = clean(person.bio)
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -559,7 +604,8 @@ export default function StudentProfile({
   const hasAcademics = achievements.length > 0 || subjects.length > 0 || Boolean(futureGoal);
   const hasInterests = hobbies.length > 0 || interests.length > 0;
   const hasFavTiles = Boolean(favBook || favMovie || favSong);
-  const hasFavourites = hasFavTiles || Boolean(favQuote || hiddenTalent);
+  const hasSongSection = Boolean(favSong || ytVideoId);
+  const hasFavourites = hasFavTiles || hasSongSection || Boolean(favQuote || hiddenTalent);
   const hasDiaries = Boolean(navMeans || jnvMemory || willMiss || favTeacher || jnvChanged);
 
   let secCounter = 0;
@@ -569,7 +615,8 @@ export default function StudentProfile({
     .filter(Boolean)
     .join(' · ');
 
-  const songYoutubeQuery = encodeURIComponent(`${favSong} song`);
+  const fallbackYtUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${songLabel} song`)}`;
+  const directYtUrl = clean(person.yt_link) || fallbackYtUrl;
   const topUserPfp = currentUser && !topPfpBad ? getPhotoUrl(currentUser) : null;
 
   return (
@@ -653,7 +700,10 @@ export default function StudentProfile({
                     <div className="sp-dd-info">
                       <strong>{currentUser.name}</strong>
                       <small>
-                        {[currentUser.house ? `${currentUser.house} House` : '', currentUser.section ? `XII ${currentUser.section}` : '']
+                        {[
+                          currentUser.house ? `${currentUser.house} House` : '',
+                          currentUser.section ? `XII ${currentUser.section}` : '',
+                        ]
                           .filter(Boolean)
                           .join(' · ')}
                       </small>
@@ -780,8 +830,9 @@ export default function StudentProfile({
               }
             }}
           >
-            <div className="sp-orbit">
-              <i />
+            {/* Revolving pfp emoji around the avatar */}
+            <div className="sp-orbit" aria-hidden="true">
+              <span className="sp-orbit-em">{pfpOrbitEmoji}</span>
             </div>
             <div className="sp-ring" />
             <div className="sp-face">
@@ -790,7 +841,7 @@ export default function StudentProfile({
                 <img src={photoUrl} alt={fullName} onError={() => setImgFailed(true)} />
               )}
             </div>
-            <div className="sp-hb">{person.qt_emoji || '🤍'}</div>
+            <div className="sp-hb">🤍</div>
           </div>
 
           <p className="sp-kick">{kicker}</p>
@@ -1055,7 +1106,8 @@ export default function StudentProfile({
               </div>
             )}
 
-            {favSong && (
+            {/* Cosmic Song Player Card powered by yt_link & yt_time */}
+            {hasSongSection && (
               <div className={`sp-cosmic-card sp-song-card ${isPlaying ? 'playing' : ''}`}>
                 <div className="sp-song-main">
                   <div className="sp-song-art">
@@ -1063,21 +1115,13 @@ export default function StudentProfile({
                   </div>
                   <div className="sp-song-info">
                     <div className="sp-song-eyebrow">ON REPEAT • FAV SONG</div>
-                    <div className="sp-song-title">{favSong}</div>
+                    <div className="sp-song-title">{songLabel}</div>
                     <div className="sp-song-sub">
-                      {songStatus || `Paused • ${favSong}`}
-                      {!isRiyaSitaare && (
-                        <>
-                          {' · '}
-                          <a
-                            href={`https://www.youtube.com/results?search_query=${songYoutubeQuery}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            Listen ↗
-                          </a>
-                        </>
-                      )}
+                      {songStatus || `Paused • ${songLabel}`}
+                      {' · '}
+                      <a href={directYtUrl} target="_blank" rel="noopener noreferrer">
+                        YouTube ↗
+                      </a>
                     </div>
                   </div>
                   <div className="sp-song-ctrl">
@@ -1091,7 +1135,7 @@ export default function StudentProfile({
                       className="sp-play-btn"
                       type="button"
                       onClick={handleTogglePlay}
-                      aria-label={`Play or pause ${favSong}`}
+                      aria-label={`Play or pause ${songLabel}`}
                     >
                       {isPlaying ? (
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -1124,7 +1168,7 @@ export default function StudentProfile({
                   </div>
                   <span className="sp-song-time tot">{fmtTime(songDur)}</span>
                 </div>
-                {isRiyaSitaare && (
+                {ytVideoId && (
                   <div className="sp-yt-hidden">
                     <div id="sp-yt-player" />
                   </div>
@@ -1132,14 +1176,16 @@ export default function StudentProfile({
               </div>
             )}
 
+            {/* Favourite Quote Card with qt_emoji above */}
             {favQuote && (
               <div className="sp-card sp-bloom rv">
-                <div className="sp-fl">🌸</div>
+                <div className="sp-fl">{quoteEmoji}</div>
                 <p>“{favQuote}”</p>
                 <small>— favourite quote</small>
               </div>
             )}
 
+            {/* 3D Flip Hidden Talent Card */}
             {hiddenTalent && (
               <div
                 className={`sp-flip ${flipped ? 'on' : ''}`}
