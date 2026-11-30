@@ -312,7 +312,7 @@ export default function App() {
     };
   }, [userMenuOpen]);
 
-  // Fetch students AND linked submissions from Supabase
+// Fetch students AND submissions from Supabase
   useEffect(() => {
     (async () => {
       try {
@@ -320,7 +320,7 @@ export default function App() {
           supabase.from('student').select('*'),
           supabase
             .from('submissions')
-            .select('*, author:student(id, name, class, section, house, photo_url, "pfp emoji")')
+            .select('*')
             .eq('approved', true)
             .order('created_at', { ascending: false }),
         ]);
@@ -328,7 +328,9 @@ export default function App() {
         if (studentRes.error) throw studentRes.error;
         setPeopleData(studentRes.data && studentRes.data.length ? studentRes.data : siteData.peopleFallback);
 
-        if (!subRes.error && Array.isArray(subRes.data)) {
+        if (subRes.error) {
+          console.error('Could not load submissions:', subRes.error.message);
+        } else if (Array.isArray(subRes.data)) {
           setSubmissionsData(subRes.data);
         }
       } catch (err) {
@@ -503,10 +505,14 @@ export default function App() {
     }
   };
 
-  const handleCreateSubmission = async (payload) => {
+ const handleCreateSubmission = async (payload) => {
     if (!currentUser) return;
+    const studentIdValue = Number.isFinite(Number(currentUser.id))
+      ? Number(currentUser.id)
+      : currentUser.id;
+
     const rowToInsert = {
-      student_id: currentUser.id,
+      student_id: studentIdValue,
       section: payload.section,
       category: payload.category || null,
       title: payload.title || null,
@@ -517,25 +523,21 @@ export default function App() {
       approved: true,
     };
 
-    try {
-      const { data, error } = await supabase
-        .from('submissions')
-        .insert([rowToInsert])
-        .select('*, author:student(id, name, class, section, house, photo_url, "pfp emoji")')
-        .single();
-      if (error) throw error;
+    const { data, error } = await supabase
+      .from('submissions')
+      .insert([rowToInsert])
+      .select('*')
+      .single();
+
+    if (error) {
+      console.error('Supabase insert error:', error);
+      say(`Could not save: ${error.message}`);
+      throw error;
+    }
+
+    if (data) {
       setSubmissionsData((prev) => [data, ...prev]);
-      say('Published to The Chronicle! ✨');
-    } catch (err) {
-      console.warn('Insert fallback:', err);
-      const localItem = {
-        ...rowToInsert,
-        id: `local-${Date.now()}`,
-        created_at: new Date().toISOString(),
-        author: currentUser,
-      };
-      setSubmissionsData((prev) => [localItem, ...prev]);
-      say('Published to your session ✨');
+      say('Published permanently to The Chronicle! ✨');
     }
   };
 
