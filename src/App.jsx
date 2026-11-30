@@ -63,9 +63,9 @@ const siteData = {
   intro: {
     greeting: 'Dear Batch of 2025–27,',
     paragraphs: [
-       'This wasn’t just another year at JNV. It was morning assemblies, familiar faces in every corridor, teachers whose words became our inside jokes, house competitions, last-minute practical files, and laughter that somehow never stopped..',
+       'This wasn’t just another year at JNV. It was morning assemblies, familiar faces in every corridor, teachers whose words became our inside jokes, long-hours classes, last-minute practical files, and laughter that somehow never stopped..',
 
-'Twelve years of growing up, making memories, finding our people, and turning this campus into a part of ourselves are slowly becoming stories we’ll tell someday.',
+'Two years of studying, making memories, finding our people, and turning this campus into a part of ourselves are slowly becoming stories we’ll tell someday.',
 
 'So we made this: a little piece of our Navodaya. Our people, our teachers, our chaos, our memories, and everything that made JNV Varanasi home..',
     ],
