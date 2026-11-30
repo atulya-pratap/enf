@@ -1124,7 +1124,7 @@ export default function App() {
                   >
                     <span className="tab">{w.category || 'Creative'}</span>
                     {w.image_url ? (
-                      <div className={`ph art ${w.color_class || 'c5'}`}>
+                      <div className={`ph art has-img ${w.color_class || 'c5'}`}>
                         <img src={sized(w.image_url, 800)} alt={w.title || ''} loading="lazy" onError={hide} />
                       </div>
                     ) : (
