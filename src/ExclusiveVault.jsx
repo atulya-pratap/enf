@@ -74,10 +74,12 @@ function ConfessionCard({ student, onOpenProfile }) {
 export default function ExclusiveVault({
   currentUser,
   students,
+  submissions = [],
   activityLogs,
   initialTab = 'confessions',
   onOpenProfile,
   onUpdateProfile,
+  onCreateSubmission,
   onLogout,
   onBack,
 }) {
@@ -85,11 +87,12 @@ export default function ExclusiveVault({
   const [houseFilter, setHouseFilter] = useState('All');
 
   useEffect(() => {
-    if (['confessions', 'wrapped', 'activity', 'edit'].includes(initialTab)) {
+    if (['confessions', 'wrapped', 'activity', 'edit', 'submit'].includes(initialTab)) {
       setTab(initialTab);
     }
   }, [initialTab]);
 
+  // Edit My Card form
   const [form, setForm] = useState({
     bio: clean(currentUser.bio),
     favourite_quote: clean(currentUser.favourite_quote),
@@ -102,6 +105,18 @@ export default function ExclusiveVault({
     anything_else_brief: clean(currentUser.anything_else_brief),
   });
   const [saving, setSaving] = useState(false);
+
+  // New Submission (Story / Photo / Creative) form
+  const [subForm, setSubForm] = useState({
+    section: 'creative',
+    category: 'Poem',
+    title: '',
+    excerpt: '',
+    content: '',
+    image_url: '',
+    color_class: 'c1',
+  });
+  const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
     setForm({
@@ -116,6 +131,11 @@ export default function ExclusiveVault({
       anything_else_brief: clean(currentUser.anything_else_brief),
     });
   }, [currentUser]);
+
+  const myWorks = useMemo(
+    () => submissions.filter((s) => String(s.student_id) === String(currentUser.id)),
+    [submissions, currentUser.id]
+  );
 
   const confessions = useMemo(() => {
     return students
@@ -158,6 +178,32 @@ export default function ExclusiveVault({
       await onUpdateProfile(form);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePublish = async (e) => {
+    e.preventDefault();
+    if (!subForm.title.trim() && !subForm.excerpt.trim() && !subForm.image_url.trim()) return;
+    setPublishing(true);
+    try {
+      await onCreateSubmission({
+        section: subForm.section,
+        category: subForm.category.trim(),
+        title: subForm.title.trim(),
+        excerpt: subForm.excerpt.trim() || subForm.content.trim().slice(0, 140),
+        content: subForm.content.trim(),
+        image_url: subForm.image_url.trim(),
+        color_class: subForm.color_class,
+      });
+      setSubForm((prev) => ({
+        ...prev,
+        title: '',
+        excerpt: '',
+        content: '',
+        image_url: '',
+      }));
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -224,6 +270,15 @@ export default function ExclusiveVault({
         <button
           type="button"
           role="tab"
+          aria-selected={tab === 'submit'}
+          className={`vtab ${tab === 'submit' ? 'on' : ''}`}
+          onClick={() => setTab('submit')}
+        >
+          🎨 Post Work ({myWorks.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === 'wrapped'}
           className={`vtab ${tab === 'wrapped' ? 'on' : ''}`}
           onClick={() => setTab('wrapped')}
@@ -243,13 +298,14 @@ export default function ExclusiveVault({
           type="button"
           role="tab"
           aria-selected={tab === 'edit'}
-          className={`vtab ${tab === 'edit' ? 'on' : ''}`}
+          className={`vtab vtab-wide ${tab === 'edit' ? 'on' : ''}`}
           onClick={() => setTab('edit')}
         >
-          ✍️ Edit Card
+          ✍️ Edit My Profile Card
         </button>
       </div>
 
+      {/* TAB 1: Secret Confessions & Nicknames */}
       {tab === 'confessions' && (
         <section className="vault-sec">
           <div className="vault-sec-head">
@@ -285,6 +341,153 @@ export default function ExclusiveVault({
         </section>
       )}
 
+      {/* TAB 2: Publish Story, Photo, or Creative Work linked to student_id */}
+      {tab === 'submit' && (
+        <section className="vault-sec">
+          <h3>Publish to The Chronicle</h3>
+          <p className="sub">
+            Everything you post here automatically links to your profile ({currentUser.name}).
+          </p>
+
+          <form className="edit-form" onSubmit={handlePublish}>
+            <div className="edit-row">
+              <div className="field">
+                <label>Section</label>
+                <select
+                  className="edit-input"
+                  value={subForm.section}
+                  onChange={(e) => {
+                    const sec = e.target.value;
+                    const defaultCat =
+                      sec === 'creative' ? 'Poem' : sec === 'story' ? 'Campus Life' : 'Campus Corner';
+                    setSubForm({ ...subForm, section: sec, category: defaultCat });
+                  }}
+                >
+                  <option value="creative">Creative Work (Poem, Art, Essay)</option>
+                  <option value="story">Story (Between the Bells)</option>
+                  <option value="photo">Photo Gallery</option>
+                </select>
+              </div>
+
+              <div className="field">
+                <label>Category / Tag</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="e.g. Poem, Sketch, Hostel Stories"
+                  value={subForm.category}
+                  onChange={(e) => setSubForm({ ...subForm, category: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label>{subForm.section === 'photo' ? 'Photo Caption' : 'Title'}</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder={
+                  subForm.section === 'photo'
+                    ? 'e.g. Sunset after evening games'
+                    : 'Give your piece a memorable title…'
+                }
+                value={subForm.section === 'photo' ? subForm.excerpt : subForm.title}
+                onChange={(e) =>
+                  subForm.section === 'photo'
+                    ? setSubForm({ ...subForm, excerpt: e.target.value })
+                    : setSubForm({ ...subForm, title: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="edit-row">
+              <div className="field">
+                <label>Image URL {subForm.section === 'photo' ? '(Required for photos)' : '(Optional)'}</label>
+                <input
+                  type="url"
+                  className="edit-input"
+                  placeholder="https://..."
+                  value={subForm.image_url}
+                  onChange={(e) => setSubForm({ ...subForm, image_url: e.target.value })}
+                />
+              </div>
+
+              <div className="field">
+                <label>Card Accent Color</label>
+                <select
+                  className="edit-input"
+                  value={subForm.color_class}
+                  onChange={(e) => setSubForm({ ...subForm, color_class: e.target.value })}
+                >
+                  <option value="c1">Royal Blue</option>
+                  <option value="c2">Crimson Red</option>
+                  <option value="c3">Emerald Green</option>
+                  <option value="c4">Violet</option>
+                  <option value="c5">Amber Gold</option>
+                  <option value="c6">Teal</option>
+                </select>
+              </div>
+            </div>
+
+            {subForm.section !== 'photo' && (
+              <>
+                <div className="field">
+                  <label>Short Summary / Excerpt</label>
+                  <input
+                    type="text"
+                    className="edit-input"
+                    placeholder="A 1-line hook shown on the magazine card…"
+                    value={subForm.excerpt}
+                    onChange={(e) => setSubForm({ ...subForm, excerpt: e.target.value })}
+                  />
+                </div>
+
+                <div className="field">
+                  <label>Full Story, Poem, or Essay</label>
+                  <textarea
+                    rows={5}
+                    className="edit-input"
+                    placeholder="Write your full piece here…"
+                    value={subForm.content}
+                    onChange={(e) => setSubForm({ ...subForm, content: e.target.value })}
+                  />
+                </div>
+              </>
+            )}
+
+            <button type="submit" className="btn solid" disabled={publishing}>
+              {publishing ? 'Publishing…' : 'Publish Under My Name ✨'}
+            </button>
+          </form>
+
+          {myWorks.length > 0 && (
+            <div style={{ marginTop: 28 }}>
+              <h4>Your Published Works ({myWorks.length})</h4>
+              <div className="log-list" style={{ marginTop: 12 }}>
+                {myWorks.map((w) => (
+                  <div className="log-item" key={w.id}>
+                    <div className="log-main">
+                      <strong>{w.title || w.excerpt || 'Untitled'}</strong>
+                      <small>
+                        {w.section.toUpperCase()}{w.category ? ` · ${w.category}` : ''}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => onOpenProfile(currentUser)}
+                    >
+                      On Profile
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 3: Batch Wrapped */}
       {tab === 'wrapped' && (
         <section className="vault-sec">
           <h3>Batch of 2025–26 · By the Numbers</h3>
@@ -329,6 +532,7 @@ export default function ExclusiveVault({
         </section>
       )}
 
+      {/* TAB 4: Live Activity Feed */}
       {tab === 'activity' && (
         <section className="vault-sec">
           <h3>Live Yearbook Updates</h3>
@@ -382,6 +586,7 @@ export default function ExclusiveVault({
         </section>
       )}
 
+      {/* TAB 5: Edit My Profile Card */}
       {tab === 'edit' && (
         <section className="vault-sec">
           <h3>Update Your Yearbook Card</h3>
