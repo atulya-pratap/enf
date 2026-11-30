@@ -40,13 +40,25 @@ const siteData = {
     { p: '12', t: 'Campus in frames', to: 'photos' },
     { p: '16', t: 'Creative margins', to: 'creative' },
   ],
-  wallScribbles: [
-    { text: '5:30 AM PT whistle 🏃', color: '#ff6b6b', rotate: '-4deg' },
-    { text: 'Sunday gulab jamun > everything', color: '#feca57', rotate: '3deg' },
-    { text: 'JNV Varanasi · 2025–27', color: '#48dbfb', rotate: '-2deg', size: '1.15rem' },
-    { text: 'Night prep Maggi circles', color: '#1dd1a1', rotate: '4deg' },
-    { text: 'House Cup fever 🏆', color: '#ff9ff3', rotate: '-3deg' },
-    { text: 'Aravali · Nilgiri · Shivalik · Udaygiri', color: '#54a0ff', rotate: '2deg' },
+   wallScribbles: [
+
+{ text: 'Mane marna h!!', color: '#E8384F', rotate: '-4deg', size: '2.1rem' },
+
+{ text: 'aaj 2 bje class nhi h ', color: '#12A150', rotate: '3deg' },
+
+{ text: 'Ajay sir’s Amplitude ', color: '#8A4DFF', rotate: '-2deg' },
+
+{ text: '1:30 PM mess whistle', color: '#E5780A', rotate: '4deg', size: '1.95rem' },
+
+{ text: 'Gazab haal h yr!!', color: '#3B6CFF', rotate: '-3deg' },
+
+{ text: 'Gandhi ji', color: '#D6338A', rotate: '2deg' },
+
+{ text: 'Spot the difference: Raju Sir’s Monday vs Tuesday outfit.', color: '#0E8FA6', rotate: '-3deg', size: '1.9rem' },
+
+{ text: 'don’t forget us', color: '#E8384F', rotate: '3deg' },
+
+{ text: 'see you at the reunion', color: '#12A150', rotate: '-2deg' },
   ],
   intro: {
     greeting: 'Dear Batch of 2025–27,',
