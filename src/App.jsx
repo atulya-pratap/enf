@@ -48,9 +48,9 @@ const siteData = {
   intro: {
     greeting: 'Dear reader,',
     paragraphs: [
-      'This wasn’t just another academic year. It was mornings that started too early, classrooms that got too loud, games that lasted longer than planned, and a hundred small moments nobody thought they’d remember.',
-      'Twelve years of tiffin boxes, borrowed notebooks, and corridor laughter are turning into memories, and we didn’t want them to fade into a group chat that slowly goes quiet.',
-      'So we made this: a small magazine of us. Our faces, our stories, our campus, and everything we created between the bells.',
+      'This wasn’t just another year at JNV. It was morning assemblies, familiar faces in every corridor, teachers whose words became our inside jokes, house competitions, last-minute practical files, and laughter that somehow never stopped..',
+      'Twelve years of growing up, making memories, finding our people, and turning this campus into a part of ourselves are slowly becoming stories we’ll tell someday.',
+      'So we made this: a little piece of our Navodaya. Our people, our teachers, our chaos, our memories, and everything that made JNV Varanasi home..',
     ],
     signOff: 'JNV Varanasi, with love',
   },
