@@ -113,8 +113,8 @@ const siteData = {
     },
   ],
   photosFallback: [
-    { id: 'p-1', excerpt: 'the last assembly', image_url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?q=75&w=800&auto=format&fit=crop', color_class: 'c6' },
-    { id: 'p-2', excerpt: 'mess, 7:15 sharp', image_url: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=75&w=800&auto=format&fit=crop', color_class: 'c5' },
+    { id: 'p-1', excerpt: 'the last assembly', image_url: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRcyCq1i8-KaJjjk3xQ_TdmYlOqwJVgBPcXY1BNBaD_7tI8-oL3pE__i-w&s=10', color_class: 'c6' },
+    { id: 'p-2', excerpt: 'mess, 7:15 sharp', image_url: 'https://i.pinimg.com/236x/b9/c4/1d/b9c41d4ef70a3c2f0cd56114cf6c2253.jpg', color_class: 'c5' },
     { id: 'p-3', excerpt: 'evening games', image_url: '', color_class: 'c3' },
     { id: 'p-4', excerpt: 'hostel corridor', image_url: '', color_class: 'c4' },
     { id: 'p-5', excerpt: 'the back bench', image_url: '', color_class: 'c2' },
