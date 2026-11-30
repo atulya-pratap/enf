@@ -27,7 +27,7 @@ const siteData = {
     headline: ['Two years', 'worth', 'keeping.'],
     lede: 'A magazine of the people, places, and quiet spaces between the bells that made our school days ours.',
     // Paste your cover photo URL directly here:
-    cover: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTqBF0nCgqTnIiCCV3Vw7j3AoHAMLsZ8AE5g3Y54XbczyH_9rYNRHoxWSNG&s=10',
+    cover: 'https://imgh.in/host/tgk9hx',
     footerBye: 'The batch ends.',
     footerSign: 'The memories don’t.',
     finePrint: 'Made with love by JNV Varanasi, Edition 2025-27.',
