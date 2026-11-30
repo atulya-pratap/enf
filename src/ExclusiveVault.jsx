@@ -202,6 +202,8 @@ export default function ExclusiveVault({
         content: '',
         image_url: '',
       }));
+    } catch {
+      // Error toast is shown by handleCreateSubmission; keep user's text in the form
     } finally {
       setPublishing(false);
     }
