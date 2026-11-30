@@ -63,8 +63,11 @@ const siteData = {
   intro: {
     greeting: 'Dear Batch of 2025–27,',
     paragraphs: [
-      'Seven years and two final chapters later, it is hard to believe the bells are finally ringing for the last time at JNV Varanasi.',
-      'This magazine holds the faces, late-night prep notes, hostel corridors, and quiet moments between classes that turned classmates into family.',
+       'This wasn’t just another year at JNV. It was morning assemblies, familiar faces in every corridor, teachers whose words became our inside jokes, house competitions, last-minute practical files, and laughter that somehow never stopped..',
+
+'Twelve years of growing up, making memories, finding our people, and turning this campus into a part of ourselves are slowly becoming stories we’ll tell someday.',
+
+'So we made this: a little piece of our Navodaya. Our people, our teachers, our chaos, our memories, and everything that made JNV Varanasi home..',
     ],
     signOff: 'Forever Navodayans — Batch 2025–27',
   },
