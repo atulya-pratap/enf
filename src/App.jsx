@@ -1251,3 +1251,21 @@ export default function App() {
     </div>
   );
 }
+const trackActivity = useCallback(async (eventType, { targetStudentId = null, meta = {}, viewerOverrideId = undefined } = {}) => {
+  try {
+    const rawViewer = viewerOverrideId !== undefined ? viewerOverrideId : currentUserId;
+    const viewerId = rawViewer && Number.isFinite(Number(rawViewer)) ? Number(rawViewer) : null;
+    const targetId = targetStudentId && Number.isFinite(Number(targetStudentId)) ? Number(targetStudentId) : null;
+
+    await supabase.from('user_activity').insert([
+      {
+        event_type: eventType,
+        viewer_id: viewerId,
+        target_student_id: targetId,
+        meta,
+      },
+    ]);
+  } catch {
+    // Fail silently so analytics never interrupt browsing
+  }
+}, [currentUserId]);
