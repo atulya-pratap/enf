@@ -102,8 +102,8 @@ const siteData = {
     },
   ],
   photosFallback: [
-    { id: 'p-1', excerpt: 'the last assembly', image_url: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRcyCq1i8-KaJjjk3xQ_TdmYlOqwJVgBPcXY1BNBaD_7tI8-oL3pE__i-w&s=10', color_class: 'c6' },
-    { id: 'p-2', excerpt: 'mess, 7:15 sharp', image_url: 'https://i.pinimg.com/236x/b9/c4/1d/b9c41d4ef70a3c2f0cd56114cf6c2253.jpg', color_class: 'c5' },
+    { id: 'p-1', excerpt: 'the last assembly', image_url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?q=75&w=800&auto=format&fit=crop', color_class: 'c6' },
+    { id: 'p-2', excerpt: 'mess, 7:15 sharp', image_url: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=75&w=800&auto=format&fit=crop', color_class: 'c5' },
     { id: 'p-3', excerpt: 'evening games', image_url: '', color_class: 'c3' },
     { id: 'p-4', excerpt: 'hostel corridor', image_url: '', color_class: 'c4' },
     { id: 'p-5', excerpt: 'the back bench', image_url: '', color_class: 'c2' },
@@ -136,6 +136,53 @@ const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
 const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
 
 const SESSION_KEY = 'chronicle_student_session_id';
+const DEVICE_ID_KEY = 'chronicle_device_id';
+const TAB_SESSION_KEY = 'chronicle_tab_session_id';
+
+const makeUid = (prefix) =>
+  `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+
+const getDeviceId = () => {
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id = makeUid('dev');
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return 'dev_unknown';
+  }
+};
+
+const getTabSessionId = () => {
+  try {
+    let id = sessionStorage.getItem(TAB_SESSION_KEY);
+    if (!id) {
+      id = makeUid('ses');
+      sessionStorage.setItem(TAB_SESSION_KEY, id);
+    }
+    return id;
+  } catch {
+    return 'ses_unknown';
+  }
+};
+
+const getDeviceInfo = () => {
+  const w = typeof window !== 'undefined' ? window.innerWidth : 0;
+  const h = typeof window !== 'undefined' ? window.innerHeight : 0;
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const deviceType = /Mobi|Android|iPhone/i.test(ua) || (w > 0 && w < 600)
+    ? 'mobile'
+    : /iPad|Tablet/i.test(ua) || (w >= 600 && w < 1024)
+      ? 'tablet'
+      : 'desktop';
+  return {
+    device_type: deviceType,
+    viewport: `${w}x${h}`,
+    referrer: typeof document !== 'undefined' && document.referrer ? document.referrer : null,
+  };
+};
 
 const getPhotoUrl = (p) => {
   const u = p?.image_url || p?.photo_url || p?.avatar_url || p?.photo || p?.image;
@@ -256,7 +303,6 @@ export default function App() {
   const [submissionsData, setSubmissionsData] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
   const [confessionsData, setConfessionsData] = useState([]);
-
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [toast, setToast] = useState('');
@@ -273,6 +319,16 @@ export default function App() {
   const wallRef = useRef(null);
   const userMenuRef = useRef(null);
 
+  // Analytics deduplication & dwell-time refs
+  const deviceIdRef = useRef(getDeviceId());
+  const sessionIdRef = useRef(getTabSessionId());
+  const sessionStartedRef = useRef(false);
+  const lastPageTrackedRef = useRef('');
+  const lastProfileTrackedRef = useRef('');
+  const profileSourceRef = useRef('direct_link');
+  const activeProfileVisitRef = useRef(null);
+  const lastSearchTrackedRef = useRef('');
+
   const [theme, setTheme] = useState(() => {
     try { const s = localStorage.getItem('theme'); if (s) return s; } catch {}
     return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
@@ -281,6 +337,36 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('theme', theme); } catch {}
   }, [theme]);
+
+  // Silent analytics tracker for user_activity table
+  const trackActivity = useCallback(
+    async (eventType, { targetStudentId = null, meta = {}, viewerOverrideId = undefined } = {}) => {
+      try {
+        const rawViewer = viewerOverrideId !== undefined ? viewerOverrideId : currentUserId;
+        const viewerId = rawViewer && Number.isFinite(Number(rawViewer)) ? Number(rawViewer) : null;
+        const targetId =
+          targetStudentId !== null && targetStudentId !== undefined && Number.isFinite(Number(targetStudentId))
+            ? Number(targetStudentId)
+            : null;
+
+        await supabase.from('user_activity').insert([
+          {
+            event_type: eventType,
+            viewer_id: viewerId,
+            target_student_id: targetId,
+            meta: {
+              session_id: sessionIdRef.current,
+              device_id: deviceIdRef.current,
+              ...meta,
+            },
+          },
+        ]);
+      } catch {
+        // Never interrupt user experience if analytics fails
+      }
+    },
+    [currentUserId]
+  );
 
   // Hash router: #profile/<id>, #login, #vault, #vault/<tab>, #people, or #top
   const readHash = () => window.location.hash.replace(/^#\/?/, '');
@@ -450,6 +536,128 @@ export default function App() {
     profileSlug && activeList.some((p) => getStudentSlug(p) === profileSlug) ? activeList : people;
   const activePerson = activeProfileIndex >= 0 ? activeProfileList[activeProfileIndex] : null;
 
+  // 1. Track initial session start
+  useEffect(() => {
+    if (sessionStartedRef.current) return;
+    sessionStartedRef.current = true;
+    trackActivity('session_start', {
+      meta: {
+        ...getDeviceInfo(),
+        theme,
+        initial_hash: readHash() || 'top',
+        is_logged_in: Boolean(currentUserId),
+      },
+    });
+  }, [trackActivity, theme, currentUserId]);
+
+  // 2. Track page & vault tab views
+  useEffect(() => {
+    if (page === 'profile') return;
+    const key = `${currentUserId || 'guest'}:${page}:${hash || 'top'}`;
+    if (lastPageTrackedRef.current === key) return;
+    lastPageTrackedRef.current = key;
+
+    trackActivity('page_view', {
+      meta: {
+        page,
+        hash: hash || 'top',
+        ...(page === 'vault' ? { vault_tab: vaultTab } : {}),
+      },
+    });
+  }, [page, hash, vaultTab, currentUserId, trackActivity]);
+
+  // 3. Track profile views & dwell duration (how long someone stays on a classmate's profile)
+  const flushProfileDwell = useCallback(() => {
+    const visit = activeProfileVisitRef.current;
+    if (!visit) return;
+    activeProfileVisitRef.current = null;
+    const durationSec = Math.round((Date.now() - visit.enteredAt) / 1000);
+    if (durationSec >= 1) {
+      trackActivity('profile_dwell', {
+        targetStudentId: visit.targetId,
+        viewerOverrideId: visit.viewerId,
+        meta: {
+          target_name: visit.targetName,
+          duration_sec: Math.min(durationSec, 3600),
+          source: visit.source,
+        },
+      });
+    }
+  }, [trackActivity]);
+
+  useEffect(() => {
+    if (page !== 'profile' || !activePerson?.id) {
+      flushProfileDwell();
+      lastProfileTrackedRef.current = '';
+      return undefined;
+    }
+
+    const isSelf = currentUserId && String(currentUserId) === String(activePerson.id);
+    const viewKey = `${currentUserId || 'guest'}->${activePerson.id}`;
+    if (lastProfileTrackedRef.current === viewKey) return undefined;
+
+    flushProfileDwell();
+    lastProfileTrackedRef.current = viewKey;
+
+    const source = profileSourceRef.current || 'direct_link';
+    profileSourceRef.current = 'direct_link';
+
+    if (!isSelf) {
+      trackActivity('profile_view', {
+        targetStudentId: activePerson.id,
+        meta: {
+          target_name: activePerson.name,
+          target_house: activePerson.house || null,
+          target_section: activePerson.section || null,
+          source,
+        },
+      });
+
+      activeProfileVisitRef.current = {
+        targetId: activePerson.id,
+        targetName: activePerson.name,
+        viewerId: currentUserId || null,
+        enteredAt: Date.now(),
+        source,
+      };
+    }
+
+    return undefined;
+  }, [page, activePerson, currentUserId, trackActivity, flushProfileDwell]);
+
+  // Flush profile dwell time when user closes or switches browser tabs
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushProfileDwell();
+    };
+    const onPageHide = () => flushProfileDwell();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [flushProfileDwell]);
+
+  // 4. Track People directory searches (debounced 900ms)
+  useEffect(() => {
+    if (page !== 'people') return undefined;
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return undefined;
+    const timer = setTimeout(() => {
+      const key = `${currentUserId || 'guest'}:${trimmed.toLowerCase()}`;
+      if (lastSearchTrackedRef.current === key) return;
+      lastSearchTrackedRef.current = key;
+      trackActivity('search_query', {
+        meta: {
+          query: trimmed,
+          results_count: filtered.length,
+        },
+      });
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [page, query, filtered.length, currentUserId, trackActivity]);
+
   useEffect(() => {
     if (page === 'profile' && activePerson) {
       document.title = `${activePerson.name} · Navodaya Profile`;
@@ -496,17 +704,33 @@ export default function App() {
 
     const dbPassword = String(validRecord?.password || '').trim();
     if (!dbPassword || dbPassword !== enteredPassword) {
+      trackActivity('login_failed', {
+        targetStudentId: candidate.id,
+        meta: {
+          attempted_name: candidate.name,
+        },
+      });
       throw new Error('Wrong password. Please enter your exact assigned keyword.');
     }
 
     const idStr = String(validRecord.id);
     setCurrentUserId(idStr);
     try { localStorage.setItem(SESSION_KEY, idStr); } catch {}
+    trackActivity('login_success', {
+      viewerOverrideId: validRecord.id,
+      meta: {
+        student_name: validRecord.name,
+        house: validRecord.house || null,
+        section: validRecord.section || null,
+      },
+    });
     say(`Welcome back, ${validRecord.name.split(' ')[0]}! ✨`);
     window.location.hash = 'vault';
   };
 
   const handleLogout = useCallback(() => {
+    flushProfileDwell();
+    trackActivity('logout');
     setCurrentUserId('');
     setConfessionsData([]);
     setUserMenuOpen(false);
@@ -515,10 +739,13 @@ export default function App() {
     if (window.location.hash.startsWith('#vault')) {
       window.location.hash = 'top';
     }
-  }, [say]);
+  }, [say, trackActivity, flushProfileDwell]);
 
   const handleUpdateOwnProfile = async (updates) => {
     if (!currentUser) return;
+    const changedKeys = Object.keys(updates).filter(
+      (k) => String(updates[k] ?? '').trim() !== String(currentUser[k] ?? '').trim()
+    );
     try {
       const { error } = await supabase
         .from('student')
@@ -528,12 +755,20 @@ export default function App() {
       setPeopleData((prev) =>
         prev.map((row) => (String(row.id) === String(currentUser.id) ? { ...row, ...updates } : row))
       );
+      trackActivity('profile_updated', {
+        targetStudentId: currentUser.id,
+        meta: { updated_fields: changedKeys, persisted: true },
+      });
       say('Yearbook profile updated! ✨');
     } catch (err) {
       console.warn('Database update blocked by RLS, applying locally:', err);
       setPeopleData((prev) =>
         prev.map((row) => (String(row.id) === String(currentUser.id) ? { ...row, ...updates } : row))
       );
+      trackActivity('profile_updated', {
+        targetStudentId: currentUser.id,
+        meta: { updated_fields: changedKeys, persisted: false },
+      });
       say('Saved to your session view ✨');
     }
   };
@@ -570,6 +805,15 @@ export default function App() {
 
     if (data) {
       setSubmissionsData((prev) => [data, ...prev]);
+      trackActivity('submission_published', {
+        targetStudentId: currentUser.id,
+        meta: {
+          submission_id: data.id,
+          section: data.section,
+          category: data.category,
+          title: data.title || data.excerpt,
+        },
+      });
       say('Published permanently to The Chronicle! ✨');
     }
   };
@@ -600,6 +844,9 @@ export default function App() {
 
     if (data) {
       setConfessionsData((prev) => [data, ...prev]);
+      trackActivity('confession_posted', {
+        meta: { confession_id: data.id, has_title: Boolean(data.title) },
+      });
       say('Anonymous confession posted! 🤫');
     }
   };
@@ -608,18 +855,21 @@ export default function App() {
     setUserMenuOpen(false);
     setReaderItem(null);
     setReturnHash(fromSection);
+    profileSourceRef.current = fromSection || 'card';
     window.location.hash = `profile/${encodeURIComponent(getStudentSlug(person))}`;
   }, []);
 
   const closeProfile = useCallback(() => {
+    flushProfileDwell();
     window.location.hash = returnHash || 'top';
-  }, [returnHash]);
+  }, [returnHash, flushProfileDwell]);
 
   const stepProfile = useCallback(
     (dir) => {
       if (!activeProfileList.length || activeProfileIndex < 0) return;
       const nextIdx = (activeProfileIndex + dir + activeProfileList.length) % activeProfileList.length;
       const nextPerson = activeProfileList[nextIdx];
+      profileSourceRef.current = dir > 0 ? 'step_next' : 'step_prev';
       window.location.hash = `profile/${encodeURIComponent(getStudentSlug(nextPerson))}`;
     },
     [activeProfileList, activeProfileIndex]
@@ -634,21 +884,43 @@ export default function App() {
     return () => io.disconnect();
   }, [page]);
 
+  const toggleTheme = useCallback(() => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    trackActivity('theme_toggle', { meta: { theme: next } });
+  }, [theme, trackActivity]);
+
   const openStory = (story) => (e) => {
     e.preventDefault();
     if (!currentUser) {
+      trackActivity('locked_content_attempt', {
+        targetStudentId: story.student_id || null,
+        meta: { type: 'story', item_id: story.id, title: story.title },
+      });
       say('Log in with your batch password to read full stories 🔒');
       return;
     }
+    trackActivity('story_read', {
+      targetStudentId: story.student_id || null,
+      meta: { item_id: story.id, title: story.title, category: story.category },
+    });
     setReaderItem({ type: 'story', ...story });
   };
 
   const openPhoto = (photo) => (e) => {
     e.preventDefault();
     if (!currentUser) {
+      trackActivity('locked_content_attempt', {
+        targetStudentId: photo.student_id || null,
+        meta: { type: 'photo', item_id: photo.id, caption: photo.excerpt || photo.title },
+      });
       say('Log in with your batch password to view full gallery photos 🔒');
       return;
     }
+    trackActivity('photo_view', {
+      targetStudentId: photo.student_id || null,
+      meta: { item_id: photo.id, caption: photo.excerpt || photo.title },
+    });
     setReaderItem({ type: 'photo', ...photo });
   };
 
@@ -662,8 +934,9 @@ export default function App() {
         theme={theme}
         currentUser={currentUser}
         submissions={resolvedSubmissions}
-        onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        onOpenMyProfile={() => currentUser && openProfile(currentUser, 'people')}
+        onTrackActivity={trackActivity}
+        onToggleTheme={toggleTheme}
+        onOpenMyProfile={() => currentUser && openProfile(currentUser, 'my_profile_menu')}
         onOpenVault={(tabName) => {
           window.location.hash = tabName ? `vault/${tabName}` : 'vault';
         }}
@@ -704,7 +977,7 @@ export default function App() {
             <button
               type="button"
               className="theme"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
@@ -764,7 +1037,7 @@ export default function App() {
                         type="button"
                         role="menuitem"
                         className="ud-item"
-                        onClick={() => openProfile(currentUser, page === 'home' ? 'top' : page)}
+                        onClick={() => openProfile(currentUser, 'my_profile_menu')}
                       >
                         <span className="ud-ico">✨</span>
                         <span className="ud-txt">
@@ -1148,8 +1421,16 @@ export default function App() {
                     onClick={(e) => {
                       e.preventDefault();
                       if (!currentUser) {
+                        trackActivity('locked_content_attempt', {
+                          targetStudentId: w.student_id || null,
+                          meta: { type: 'creative', item_id: w.id, title: w.title },
+                        });
                         say('Log in to read full creative works 🔒');
                       } else {
+                        trackActivity('creative_read', {
+                          targetStudentId: w.student_id || null,
+                          meta: { item_id: w.id, title: w.title, category: w.category },
+                        });
                         setReaderItem({ type: 'story', ...w });
                       }
                     }}
@@ -1251,21 +1532,3 @@ export default function App() {
     </div>
   );
 }
-const trackActivity = useCallback(async (eventType, { targetStudentId = null, meta = {}, viewerOverrideId = undefined } = {}) => {
-  try {
-    const rawViewer = viewerOverrideId !== undefined ? viewerOverrideId : currentUserId;
-    const viewerId = rawViewer && Number.isFinite(Number(rawViewer)) ? Number(rawViewer) : null;
-    const targetId = targetStudentId && Number.isFinite(Number(targetStudentId)) ? Number(targetStudentId) : null;
-
-    await supabase.from('user_activity').insert([
-      {
-        event_type: eventType,
-        viewer_id: viewerId,
-        target_student_id: targetId,
-        meta,
-      },
-    ]);
-  } catch {
-    // Fail silently so analytics never interrupt browsing
-  }
-}, [currentUserId]);
