@@ -14,32 +14,24 @@ const formatTimeAgo = (iso) => {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-function ConfessionCard({ student, onOpenProfile }) {
+function ConfessionCard({ confession, number }) {
   const [expanded, setExpanded] = useState(false);
-  const title = clean(student.anything_else) || 'Yearbook Note';
-  const brief = clean(student.anything_else_brief);
-  const isLong = brief.length > 260;
-  const shownText = isLong && !expanded ? `${brief.slice(0, 260).trim()}…` : brief;
-
-  const metaLine = [
-    student.house ? `${student.house} House` : '',
-    student.section ? `XII ${student.section}` : '',
-    student.roll_no ? `Roll ${String(student.roll_no).replace(/\.0$/, '')}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const title = clean(confession.title);
+  const body = clean(confession.message);
+  const isLong = body.length > 260;
+  const shownText = isLong && !expanded ? `${body.slice(0, 260).trim()}…` : body;
+  const dateLabel = formatTimeAgo(confession.created_at);
 
   return (
     <article className="paper confess-card">
       <div className="confess-top">
-        <span className="confess-badge">
-          {student.qt_emoji || '✨'} {student.house || student.section || 'Batch 2025–26'}
-        </span>
+        <span className="confess-badge">🤫 Anonymous #{number}</span>
+        {dateLabel && <small className="confess-date">{dateLabel}</small>}
       </div>
 
-      <h4>{title}</h4>
+      {title && <h4>{title}</h4>}
 
-      {brief && (
+      {body && (
         <>
           <p className="confess-body">{shownText}</p>
           {isLong && (
@@ -56,16 +48,8 @@ function ConfessionCard({ student, onOpenProfile }) {
 
       <div className="confess-foot">
         <div className="confess-author">
-          <span className="hand">— {student.name}</span>
-          {metaLine && <small>{metaLine}</small>}
+          <span className="hand">— Anonymous Navodayan</span>
         </div>
-        <button
-          type="button"
-          className="btn small confess-open-btn"
-          onClick={() => onOpenProfile(student)}
-        >
-          Open Profile →
-        </button>
       </div>
     </article>
   );
@@ -75,16 +59,17 @@ export default function ExclusiveVault({
   currentUser,
   students,
   submissions = [],
+  confessions = [],
   activityLogs,
   initialTab = 'confessions',
   onOpenProfile,
   onUpdateProfile,
   onCreateSubmission,
+  onCreateConfession,
   onLogout,
   onBack,
 }) {
   const [tab, setTab] = useState(initialTab);
-  const [houseFilter, setHouseFilter] = useState('All');
 
   useEffect(() => {
     if (['confessions', 'wrapped', 'activity', 'edit', 'submit'].includes(initialTab)) {
@@ -92,7 +77,11 @@ export default function ExclusiveVault({
     }
   }, [initialTab]);
 
-  // Edit My Card form
+  // Anonymous Confession form state
+  const [confessForm, setConfessForm] = useState({ title: '', message: '' });
+  const [postingConfession, setPostingConfession] = useState(false);
+
+  // Edit My Card form (keeps anything_else strictly for the student's profile)
   const [form, setForm] = useState({
     bio: clean(currentUser.bio),
     favourite_quote: clean(currentUser.favourite_quote),
@@ -137,19 +126,6 @@ export default function ExclusiveVault({
     [submissions, currentUser.id]
   );
 
-  const confessions = useMemo(() => {
-    return students
-      .filter((s) => {
-        const title = clean(s.anything_else);
-        const brief = clean(s.anything_else_brief);
-        if (!title && !brief) return false;
-        if (title.toLowerCase() === 'no' && brief.toLowerCase().includes("didn't explain")) return false;
-        if (houseFilter !== 'All' && clean(s.house) !== houseFilter) return false;
-        return true;
-      })
-      .sort((a, b) => clean(b.anything_else_brief).length - clean(a.anything_else_brief).length);
-  }, [students, houseFilter]);
-
   const stats = useMemo(() => {
     const total = students.length;
     const maths = students.filter((s) => clean(s.section).toLowerCase() === 'maths').length;
@@ -170,6 +146,23 @@ export default function ExclusiveVault({
 
     return { total, maths, bio, houseCounts, doctors, engineers, maggieMentions };
   }, [students]);
+
+  const handlePostConfession = async (e) => {
+    e.preventDefault();
+    if (!confessForm.message.trim()) return;
+    setPostingConfession(true);
+    try {
+      await onCreateConfession?.({
+        title: confessForm.title.trim(),
+        message: confessForm.message.trim(),
+      });
+      setConfessForm({ title: '', message: '' });
+    } catch {
+      // Toast shown by handler; preserve typed text
+    } finally {
+      setPostingConfession(false);
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -307,36 +300,65 @@ export default function ExclusiveVault({
         </button>
       </div>
 
-      {/* TAB 1: Secret Confessions & Nicknames */}
+      {/* TAB 1: 100% Anonymous Confessions + Direct Submission Form */}
       {tab === 'confessions' && (
         <section className="vault-sec">
           <div className="vault-sec-head">
             <div>
-              <h3>Secret Confessions &amp; Nicknames</h3>
-              <p className="sub">Unlocked only for logged-in classmates of JNV Varanasi.</p>
-            </div>
-            <div className="house-pills" role="group" aria-label="Filter by house">
-              {['All', 'Aravali', 'Nilgiri', 'Shivalik', 'Udaygiri'].map((h) => (
-                <button
-                  key={h}
-                  type="button"
-                  className={`hpill ${houseFilter === h ? 'on' : ''}`}
-                  onClick={() => setHouseFilter(h)}
-                >
-                  {h}
-                </button>
-              ))}
+              <h3>Anonymous Confessions</h3>
+              <p className="sub">
+                Members-only wall. Your name, house, and profile are never shown on the website or linked to your profile page.
+              </p>
             </div>
           </div>
 
+          <form className="edit-form confess-form" onSubmit={handlePostConfession}>
+            <div className="field">
+              <label htmlFor="confess-title">Title / Topic (Optional)</label>
+              <input
+                id="confess-title"
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Late night Maggi squad, Unsent thank you…"
+                value={confessForm.title}
+                onChange={(e) => setConfessForm({ ...confessForm, title: e.target.value })}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="confess-message">Your Anonymous Confession</label>
+              <textarea
+                id="confess-message"
+                rows={4}
+                required
+                className="edit-input"
+                placeholder="Write something you never said out loud at JNV…"
+                value={confessForm.message}
+                onChange={(e) => setConfessForm({ ...confessForm, message: e.target.value })}
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="btn solid"
+              disabled={postingConfession || !confessForm.message.trim()}
+            >
+              {postingConfession ? 'Posting Anonymously…' : 'Post Anonymously 🤫'}
+            </button>
+          </form>
+
           {confessions.length === 0 ? (
-            <div className="paper confess-card">
-              <p>No confessions posted for {houseFilter} House yet.</p>
+            <div className="paper confess-card" style={{ marginTop: 18 }}>
+              <p>No confessions posted yet. Be the first to drop one above!</p>
             </div>
           ) : (
             <div className="confess-grid">
-              {confessions.map((s) => (
-                <ConfessionCard key={s.id} student={s} onOpenProfile={onOpenProfile} />
+              {confessions.map((c, idx) => (
+                <ConfessionCard
+                  key={c.id || idx}
+                  confession={c}
+                  number={confessions.length - idx}
+                />
               ))}
             </div>
           )}
@@ -672,7 +694,7 @@ export default function ExclusiveVault({
             </div>
 
             <div className="field">
-              <label>Secret Confession / Nickname Title</label>
+              <label>One More Thing — Title (Shown on Your Profile)</label>
               <input
                 type="text"
                 className="edit-input"
@@ -682,7 +704,7 @@ export default function ExclusiveVault({
             </div>
 
             <div className="field">
-              <label>Confession Story (Members-Only Vault)</label>
+              <label>One More Thing — Note (Shown on Your Profile)</label>
               <textarea
                 rows={3}
                 className="edit-input"
