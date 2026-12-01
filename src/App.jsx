@@ -40,34 +40,23 @@ const siteData = {
     { p: '12', t: 'Campus in frames', to: 'photos' },
     { p: '16', t: 'Creative margins', to: 'creative' },
   ],
-   wallScribbles: [
-
-{ text: 'Mane marna h!!', color: '#E8384F', rotate: '-4deg', size: '2.1rem' },
-
-{ text: 'aaj 2 bje class nhi h ', color: '#12A150', rotate: '3deg' },
-
-{ text: 'Ajay sir’s Amplitude ', color: '#8A4DFF', rotate: '-2deg' },
-
-{ text: '1:30 PM mess whistle', color: '#E5780A', rotate: '4deg', size: '1.95rem' },
-
-{ text: 'Gazab haal h yr!!', color: '#3B6CFF', rotate: '-3deg' },
-
-{ text: 'Gandhi ji', color: '#D6338A', rotate: '2deg' },
-
-{ text: 'Spot the difference: Raju Sir’s Monday vs Tuesday outfit.', color: '#0E8FA6', rotate: '-3deg', size: '1.9rem' },
-
-{ text: 'don’t forget us', color: '#E8384F', rotate: '3deg' },
-
-{ text: 'see you at the reunion', color: '#12A150', rotate: '-2deg' },
+  wallScribbles: [
+    { text: 'Mane marna h!!', color: '#E8384F', rotate: '-4deg', size: '2.1rem' },
+    { text: 'aaj 2 bje class nhi h ', color: '#12A150', rotate: '3deg' },
+    { text: 'Ajay sir’s Amplitude ', color: '#8A4DFF', rotate: '-2deg' },
+    { text: '1:30 PM mess whistle', color: '#E5780A', rotate: '4deg', size: '1.95rem' },
+    { text: 'Gazab haal h yr!!', color: '#3B6CFF', rotate: '-3deg' },
+    { text: 'Gandhi ji', color: '#D6338A', rotate: '2deg' },
+    { text: 'Spot the difference: Raju Sir’s Monday vs Tuesday outfit.', color: '#0E8FA6', rotate: '-3deg', size: '1.9rem' },
+    { text: 'don’t forget us', color: '#E8384F', rotate: '3deg' },
+    { text: 'see you at the reunion', color: '#12A150', rotate: '-2deg' },
   ],
   intro: {
     greeting: 'Dear Batch of 2025–27,',
     paragraphs: [
-       'This wasn’t just another year at JNV. It was morning assemblies, familiar faces in every corridor, teachers whose words became our inside jokes, long-hours classes, last-minute practical files, and laughter that somehow never stopped..',
-
-'Two years of studying, making memories, finding our people, and turning this campus into a part of ourselves are slowly becoming stories we’ll tell someday.',
-
-'So we made this: a little piece of our Navodaya. Our people, our teachers, our chaos, our memories, and everything that made JNV Varanasi home..',
+      'This wasn’t just another year at JNV. It was morning assemblies, familiar faces in every corridor, teachers whose words became our inside jokes, long-hours classes, last-minute practical files, and laughter that somehow never stopped..',
+      'Two years of studying, making memories, finding our people, and turning this campus into a part of ourselves are slowly becoming stories we’ll tell someday.',
+      'So we made this: a little piece of our Navodaya. Our people, our teachers, our chaos, our memories, and everything that made JNV Varanasi home..',
     ],
     signOff: 'Forever Navodayans — Batch 2025–27',
   },
@@ -266,6 +255,8 @@ export default function App() {
   const [peopleData, setPeopleData] = useState([]);
   const [submissionsData, setSubmissionsData] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
+  const [confessionsData, setConfessionsData] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [toast, setToast] = useState('');
@@ -375,22 +366,30 @@ export default function App() {
     })();
   }, []);
 
-  // Fetch activity logs when logged in
+  // Fetch activity logs & anonymous confessions ONLY when logged in
   useEffect(() => {
     if (!currentUserId) {
       setActivityLogs([]);
+      setConfessionsData([]);
       return;
     }
     (async () => {
       try {
-        const { data, error } = await supabase
-          .from('activity_logs')
-          .select('*')
-          .order('updated_at', { ascending: false })
-          .limit(25);
-        if (!error && data) setActivityLogs(data);
+        const [logsRes, confRes] = await Promise.all([
+          supabase
+            .from('activity_logs')
+            .select('*')
+            .order('updated_at', { ascending: false })
+            .limit(25),
+          supabase
+            .from('confessions')
+            .select('id, title, message, created_at')
+            .order('created_at', { ascending: false }),
+        ]);
+        if (!logsRes.error && logsRes.data) setActivityLogs(logsRes.data);
+        if (!confRes.error && confRes.data) setConfessionsData(confRes.data);
       } catch (err) {
-        console.error('Could not load activity logs:', err);
+        console.error('Could not load vault data:', err);
       }
     })();
   }, [currentUserId]);
@@ -509,6 +508,7 @@ export default function App() {
 
   const handleLogout = useCallback(() => {
     setCurrentUserId('');
+    setConfessionsData([]);
     setUserMenuOpen(false);
     try { localStorage.removeItem(SESSION_KEY); } catch {}
     say('Signed out');
@@ -571,6 +571,36 @@ export default function App() {
     if (data) {
       setSubmissionsData((prev) => [data, ...prev]);
       say('Published permanently to The Chronicle! ✨');
+    }
+  };
+
+  const handleCreateConfession = async ({ title, message }) => {
+    if (!currentUser) return;
+    const studentIdValue = Number.isFinite(Number(currentUser.id))
+      ? Number(currentUser.id)
+      : currentUser.id;
+
+    const rowToInsert = {
+      student_id: studentIdValue,
+      title: title || null,
+      message,
+    };
+
+    const { data, error } = await supabase
+      .from('confessions')
+      .insert([rowToInsert])
+      .select('id, title, message, created_at')
+      .single();
+
+    if (error) {
+      console.error('Supabase confession insert error:', error);
+      say(`Could not post confession: ${error.message}`);
+      throw error;
+    }
+
+    if (data) {
+      setConfessionsData((prev) => [data, ...prev]);
+      say('Anonymous confession posted! 🤫');
     }
   };
 
@@ -854,11 +884,13 @@ export default function App() {
             currentUser={currentUser}
             students={people}
             submissions={resolvedSubmissions}
+            confessions={confessionsData}
             activityLogs={activityLogs}
             initialTab={vaultTab}
             onOpenProfile={(student) => openProfile(student, 'vault')}
             onUpdateProfile={handleUpdateOwnProfile}
             onCreateSubmission={handleCreateSubmission}
+            onCreateConfession={handleCreateConfession}
             onLogout={handleLogout}
             onBack={() => { window.location.hash = 'top'; }}
           />
