@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { flushSync } from 'react-dom';
 import './StudentProfile.css';
 
 const PROFILE_FONTS =
@@ -118,6 +119,8 @@ export default function StudentProfile({
   const avatarRef = useRef(null);
   const termRef = useRef(null);
   const userMenuRef = useRef(null);
+  const noteInputRef = useRef(null);
+  const nickInputRef = useRef(null);
 
   const [progress, setProgress] = useState(0);
   const [imgFailed, setImgFailed] = useState(false);
@@ -128,9 +131,12 @@ export default function StudentProfile({
   const [typedDream, setTypedDream] = useState('');
   const [termVisible, setTermVisible] = useState(false);
 
+  // Classmate Notes & Nickname Composer State
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerMode, setComposerMode] = useState(null); // null | 'note' | 'nickname'
   const [nicknameInput, setNicknameInput] = useState('');
   const [savingNickname, setSavingNickname] = useState(false);
-  const [nickFeedback, setNickFeedback] = useState(null);
+  const [composerFeedback, setComposerFeedback] = useState(null);
 
   const [wallNotes, setWallNotes] = useState([]);
   const [noteText, setNoteText] = useState('');
@@ -219,8 +225,10 @@ export default function StudentProfile({
     setSongPos(startSec);
     setSongDur(defaultDur);
     setSongStatus(songLabel ? `Paused • ${songLabel}` : '');
+    setComposerOpen(false);
+    setComposerMode(null);
     setNicknameInput('');
-    setNickFeedback(null);
+    setComposerFeedback(null);
     setNoteText('');
     pendingPlayRef.current = false;
     startedOnceRef.current = false;
@@ -340,7 +348,7 @@ export default function StudentProfile({
     );
     nodes.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [studentKey, studentWorks.length]);
+  }, [studentKey, studentWorks.length, studentNicknames.length]);
 
   const dreamText = clean(person.future_goal) || 'Making my mark in the world';
   useEffect(() => {
@@ -556,21 +564,33 @@ export default function StudentProfile({
     });
   };
 
+  const handleSelectComposerMode = (mode) => {
+    setComposerFeedback(null);
+    flushSync(() => {
+      setComposerMode(mode);
+    });
+    if (mode === 'note') {
+      noteInputRef.current?.focus();
+    } else if (mode === 'nickname') {
+      nickInputRef.current?.focus();
+    }
+  };
+
   const handleNicknameSubmit = async (e) => {
     e.preventDefault();
     const trimmed = nicknameInput.trim();
     if (!currentUser || !trimmed || savingNickname) return;
 
     setSavingNickname(true);
-    setNickFeedback(null);
+    setComposerFeedback(null);
     try {
       await onAddNickname?.(person.id, trimmed);
       setNicknameInput('');
-      setNickFeedback({ type: 'ok', text: 'Nickname added anonymously! 🏷️' });
+      setComposerFeedback({ type: 'ok', text: 'Nickname added anonymously! 🏷️' });
     } catch (err) {
-      setNickFeedback({
+      setComposerFeedback({
         type: 'err',
-        text: err?.message || 'Could not add nickname. Check Supabase SQL setup.',
+        text: err?.message || 'Could not add nickname.',
       });
     } finally {
       setSavingNickname(false);
@@ -590,6 +610,7 @@ export default function StudentProfile({
     const updated = [entry, ...wallNotes];
     setWallNotes(updated);
     setNoteText('');
+    setComposerFeedback({ type: 'ok', text: 'Note posted to wall! ✨' });
     try {
       localStorage.setItem(`jnv-wall-notes-${studentKey}`, JSON.stringify(updated));
     } catch {}
@@ -1365,6 +1386,38 @@ export default function StudentProfile({
           </section>
         )}
 
+        {/* Nicknames Section (Above Send Vibes — displays only given nicknames) */}
+        {studentNicknames.length > 0 && (
+          <section className="rv">
+            <h2>
+              <b>{nextSecNum()}</b>Nicknames
+            </h2>
+            <div className="sp-card sp-nick-card">
+              <div className="sp-nick-list">
+                {studentNicknames.map((n) => (
+                  <span className="sp-nick-chip" key={n.id}>
+                    <span>{n.nickname}</span>
+                    {isAdmin && n.authorName && (
+                      <small className="sp-nick-by">by {n.authorName}</small>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="sp-nick-del"
+                        onClick={() => onDeleteNickname?.(n.id)}
+                        aria-label={`Delete nickname ${n.nickname}`}
+                        title="Remove nickname"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Yearbook Wall Emoji Reactions */}
         <section className="rv">
           <div className="sp-cosmic-card sp-vibes-card">
@@ -1404,117 +1457,161 @@ export default function StudentProfile({
           </section>
         )}
 
-        {/* Anonymous Nicknames Section */}
-        <section className="rv">
-          <h2>
-            <b>{nextSecNum()}</b>Nicknames
-          </h2>
-
-          <div className="sp-card sp-nick-card">
-            {studentNicknames.length > 0 ? (
-              <div className="sp-nick-list">
-                {studentNicknames.map((n) => (
-                  <span className="sp-nick-chip" key={n.id}>
-                    <span>🏷️ {n.nickname}</span>
-                    {isAdmin && n.authorName && (
-                      <small className="sp-nick-by">by {n.authorName}</small>
-                    )}
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        className="sp-nick-del"
-                        onClick={() => onDeleteNickname?.(n.id)}
-                        aria-label={`Delete nickname ${n.nickname}`}
-                        title="Remove nickname"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="sp-nick-empty">
-                No nicknames yet — be the first to give {firstName} one!
-              </p>
-            )}
-
-            {currentUser ? (
-              <form className="sp-nick-form" onSubmit={handleNicknameSubmit}>
-                <span className="sp-lb">
-                  Give {firstName} a nickname (posted anonymously)
-                </span>
-                <div className="sp-nick-row">
-                  <input
-                    type="text"
-                    maxLength={40}
-                    className="sp-note-input sp-nick-input"
-                    placeholder="e.g. Chhota Bheem, Einstein, Maggi King…"
-                    value={nicknameInput}
-                    onChange={(e) => {
-                      setNicknameInput(e.target.value);
-                      if (nickFeedback) setNickFeedback(null);
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    className="sp-pill-btn sp-nick-btn"
-                    disabled={savingNickname || !nicknameInput.trim()}
-                  >
-                    {savingNickname ? 'Adding…' : 'Add 🏷️'}
-                  </button>
-                </div>
-                {nickFeedback && (
-                  <p
-                    className={`sp-nick-msg ${nickFeedback.type === 'err' ? 'err' : 'ok'}`}
-                    role="status"
-                  >
-                    {nickFeedback.text}
-                  </p>
-                )}
-              </form>
-            ) : (
-              <div className="sp-nick-login">
-                <small>
-                  Log in with your batch password to give {firstName} an anonymous nickname
-                </small>
-                <button
-                  type="button"
-                  className="sp-pill-btn"
-                  style={{ marginTop: 10 }}
-                  onClick={onOpenLogin}
-                >
-                  Login to Give Nickname 🔒
-                </button>
-              </div>
-            )}
-          </div>
-        </section>
-
         {/* Exclusive Classmate Notes Wall */}
         <section className="rv">
           <h2>
             <b>{nextSecNum()}</b>Classmate Notes
           </h2>
-          {currentUser ? (
-            <form className="sp-card sp-note-form" onSubmit={handleAddNote}>
-              <span className="sp-lb">
-                Signing as {currentUser.qt_emoji || '✨'} {currentUser.name}
-              </span>
-              <textarea
-                rows={2}
-                className="sp-note-input"
-                placeholder={`Write a yearbook memory for ${firstName}…`}
-                value={noteText}
-                onChange={(e) => setNoteText(e.target.value)}
-              />
-              <button type="submit" className="sp-pill-btn" style={{ marginTop: 10 }}>
-                Post Note ✨
+
+          {!composerOpen ? (
+            <div className="sp-pen-row">
+              <button
+                type="button"
+                className="sp-pen-btn"
+                onClick={() => {
+                  setComposerOpen(true);
+                  setComposerMode(null);
+                  setComposerFeedback(null);
+                }}
+                aria-label="Write a note or nickname"
+                title="Write a note or nickname"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
               </button>
-            </form>
+            </div>
+          ) : currentUser ? (
+            <div className="sp-card sp-note-form">
+              <div className="sp-composer-head">
+                <span className="sp-lb" style={{ marginBottom: 0 }}>
+                  Signing as {currentUser.qt_emoji || '✨'} {currentUser.name}
+                </span>
+                <button
+                  type="button"
+                  className="sp-composer-close"
+                  onClick={() => {
+                    setComposerOpen(false);
+                    setComposerMode(null);
+                    setComposerFeedback(null);
+                  }}
+                  aria-label="Close"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="sp-mode-tabs" role="group" aria-label="Choose Notes or Nicknames">
+                <button
+                  type="button"
+                  className={`sp-mode-btn ${composerMode === 'note' ? 'on' : ''}`}
+                  onClick={() => handleSelectComposerMode('note')}
+                >
+                  Notes
+                </button>
+                <button
+                  type="button"
+                  className={`sp-mode-btn ${composerMode === 'nickname' ? 'on' : ''}`}
+                  onClick={() => handleSelectComposerMode('nickname')}
+                >
+                  Nicknames
+                </button>
+              </div>
+
+              {composerMode === 'note' && (
+                <form className="sp-composer-body" onSubmit={handleAddNote}>
+                  <textarea
+                    ref={noteInputRef}
+                    rows={2}
+                    autoFocus
+                    className="sp-note-input"
+                    placeholder={`Write a yearbook memory for ${firstName}…`}
+                    value={noteText}
+                    onChange={(e) => {
+                      setNoteText(e.target.value);
+                      if (composerFeedback) setComposerFeedback(null);
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="sp-pill-btn sp-post-btn"
+                    disabled={!noteText.trim()}
+                  >
+                    Post Note
+                  </button>
+                </form>
+              )}
+
+              {composerMode === 'nickname' && (
+                <form className="sp-composer-body" onSubmit={handleNicknameSubmit}>
+                  <small className="sp-anon-hint">
+                    Posted anonymously — your name will not be shown
+                  </small>
+                  <input
+                    ref={nickInputRef}
+                    type="text"
+                    maxLength={40}
+                    autoFocus
+                    className="sp-note-input sp-nick-input"
+                    placeholder={`Give ${firstName} a nickname…`}
+                    value={nicknameInput}
+                    onChange={(e) => {
+                      setNicknameInput(e.target.value);
+                      if (composerFeedback) setComposerFeedback(null);
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="sp-pill-btn sp-post-btn"
+                    disabled={savingNickname || !nicknameInput.trim()}
+                  >
+                    {savingNickname ? 'Posting…' : 'Post Nickname'}
+                  </button>
+                </form>
+              )}
+
+              {composerFeedback && (
+                <p
+                  className={`sp-nick-msg ${composerFeedback.type === 'err' ? 'err' : 'ok'}`}
+                  role="status"
+                >
+                  {composerFeedback.text}
+                </p>
+              )}
+            </div>
           ) : (
-            <div className="sp-card" style={{ textAlign: 'center' }}>
-              <small>Log in with your batch password to sign {firstName}’s yearbook wall</small>
+            <div className="sp-card" style={{ textAlign: 'center', position: 'relative' }}>
+              <button
+                type="button"
+                className="sp-composer-close"
+                style={{ position: 'absolute', top: 12, right: 14 }}
+                onClick={() => setComposerOpen(false)}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+              <small style={{ display: 'block', padding: '4px 18px' }}>
+                Log in with your batch password to sign {firstName}’s wall or give a nickname
+              </small>
+              <button
+                type="button"
+                className="sp-pill-btn"
+                style={{ marginTop: 10 }}
+                onClick={onOpenLogin}
+              >
+                Login
+              </button>
             </div>
           )}
 
