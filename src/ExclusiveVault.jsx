@@ -14,6 +14,62 @@ const formatTimeAgo = (iso) => {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
+const buildProfileForm = (user) => ({
+  photo_url: clean(user?.photo_url || user?.image_url),
+  'pfp emoji': clean(user?.['pfp emoji']),
+  qt_emoji: clean(user?.qt_emoji),
+  instagram: clean(user?.instagram),
+  class: clean(user?.class),
+  section: clean(user?.section),
+  roll_no:
+    user?.roll_no !== null && user?.roll_no !== undefined
+      ? String(user.roll_no).replace(/\.0$/, '')
+      : '',
+  house: clean(user?.house),
+  bio: clean(user?.bio),
+  future_goal: clean(user?.future_goal),
+  favourite_subject: clean(user?.favourite_subject),
+  achievements: clean(user?.achievements),
+  hobbies: clean(user?.hobbies),
+  interests: clean(user?.interests),
+  favourite_book: clean(user?.favourite_book),
+  favourite_movie: clean(user?.favourite_movie),
+  favourite_song: clean(user?.favourite_song),
+  yt_link: clean(user?.yt_link),
+  yt_time: clean(user?.yt_time),
+  favourite_quote: clean(user?.favourite_quote),
+  hidden_talent: clean(user?.hidden_talent),
+  navodaya_means: clean(user?.navodaya_means),
+  favourite_jnv_memory: clean(user?.favourite_jnv_memory),
+  what_i_will_miss: clean(user?.what_i_will_miss),
+  favourite_teacher: clean(user?.favourite_teacher),
+  favourite_teacher_reason: clean(user?.favourite_teacher_reason),
+  how_jnv_changed_me: clean(user?.how_jnv_changed_me),
+  anything_else: clean(user?.anything_else),
+  anything_else_brief: clean(user?.anything_else_brief),
+});
+
+function EditSectionHeader({ title, subtitle }) {
+  return (
+    <div
+      style={{
+        marginTop: 10,
+        paddingTop: 14,
+        borderTop: '1.5px dashed var(--line)',
+      }}
+    >
+      <strong style={{ display: 'block', fontSize: '1.02rem', color: 'var(--blue)' }}>
+        {title}
+      </strong>
+      {subtitle && (
+        <small style={{ display: 'block', color: 'var(--muted)', fontSize: '0.8rem', marginTop: 2 }}>
+          {subtitle}
+        </small>
+      )}
+    </div>
+  );
+}
+
 function ConfessionCard({ confession, number }) {
   const [expanded, setExpanded] = useState(false);
   const title = clean(confession.title);
@@ -81,18 +137,8 @@ export default function ExclusiveVault({
   const [confessForm, setConfessForm] = useState({ title: '', message: '' });
   const [postingConfession, setPostingConfession] = useState(false);
 
-  // Edit My Card form (keeps anything_else strictly for the student's profile)
-  const [form, setForm] = useState({
-    bio: clean(currentUser.bio),
-    favourite_quote: clean(currentUser.favourite_quote),
-    favourite_song: clean(currentUser.favourite_song),
-    yt_link: clean(currentUser.yt_link),
-    yt_time: clean(currentUser.yt_time),
-    future_goal: clean(currentUser.future_goal),
-    instagram: clean(currentUser.instagram),
-    anything_else: clean(currentUser.anything_else),
-    anything_else_brief: clean(currentUser.anything_else_brief),
-  });
+  // Edit My Card form (all editable fields from StudentProfile)
+  const [form, setForm] = useState(() => buildProfileForm(currentUser));
   const [saving, setSaving] = useState(false);
 
   // New Submission (Story / Photo / Creative) form
@@ -108,18 +154,13 @@ export default function ExclusiveVault({
   const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
-    setForm({
-      bio: clean(currentUser.bio),
-      favourite_quote: clean(currentUser.favourite_quote),
-      favourite_song: clean(currentUser.favourite_song),
-      yt_link: clean(currentUser.yt_link),
-      yt_time: clean(currentUser.yt_time),
-      future_goal: clean(currentUser.future_goal),
-      instagram: clean(currentUser.instagram),
-      anything_else: clean(currentUser.anything_else),
-      anything_else_brief: clean(currentUser.anything_else_brief),
-    });
+    setForm(buildProfileForm(currentUser));
   }, [currentUser]);
+
+  const setField = (key) => (e) => {
+    const val = e.target.value;
+    setForm((prev) => ({ ...prev, [key]: val }));
+  };
 
   const myWorks = useMemo(
     () => submissions.filter((s) => String(s.student_id) === String(currentUser.id)),
@@ -168,7 +209,21 @@ export default function ExclusiveVault({
     e.preventDefault();
     setSaving(true);
     try {
-      await onUpdateProfile(form);
+      const rawRoll = clean(form.roll_no);
+      const parsedRoll =
+        rawRoll === '' ? null : Number.isFinite(Number(rawRoll)) ? Number(rawRoll) : rawRoll;
+
+      const payload = {
+        ...form,
+        roll_no: parsedRoll,
+      };
+
+      if (currentUser && 'image_url' in currentUser && !('photo_url' in currentUser)) {
+        payload.image_url = form.photo_url;
+        delete payload.photo_url;
+      }
+
+      await onUpdateProfile(payload);
     } finally {
       setSaving(false);
     }
@@ -610,111 +665,381 @@ export default function ExclusiveVault({
         </section>
       )}
 
-      {/* TAB 5: Edit My Profile Card */}
+      {/* TAB 5: Edit Every Field on Your Yearbook Profile */}
       {tab === 'edit' && (
         <section className="vault-sec">
           <h3>Update Your Yearbook Card</h3>
-          <p className="sub">Changes appear immediately on your cosmic profile page.</p>
+          <p className="sub">
+            Edit anything on your cosmic profile page. Leave any field blank to hide that block.
+          </p>
 
           <form className="edit-form" onSubmit={handleSave}>
+            {/* 1. Identity, Photo & Vibe Emojis */}
+            <strong style={{ display: 'block', fontSize: '1.02rem', color: 'var(--blue)' }}>
+              1. Identity, Photo &amp; Emojis
+            </strong>
+
             <div className="field">
-              <label>Bio</label>
-              <textarea
-                rows={3}
+              <label>Profile Picture URL</label>
+              <input
+                type="url"
                 className="edit-input"
-                value={form.bio}
-                onChange={(e) => setForm({ ...form, bio: e.target.value })}
-                placeholder="Write a short bio about yourself…"
+                placeholder="https://..."
+                value={form.photo_url}
+                onChange={setField('photo_url')}
               />
             </div>
 
             <div className="edit-row">
               <div className="field">
-                <label>Favourite Quote</label>
+                <label>Orbiting Avatar Emoji</label>
                 <input
                   type="text"
+                  maxLength={8}
                   className="edit-input"
-                  value={form.favourite_quote}
-                  onChange={(e) => setForm({ ...form, favourite_quote: e.target.value })}
+                  placeholder="e.g. 🌕, 🚀, 🦋"
+                  value={form['pfp emoji']}
+                  onChange={setField('pfp emoji')}
                 />
               </div>
               <div className="field">
-                <label>Favourite Song</label>
+                <label>Quote Card Emoji</label>
                 <input
                   type="text"
+                  maxLength={8}
                   className="edit-input"
-                  value={form.favourite_song}
-                  onChange={(e) => setForm({ ...form, favourite_song: e.target.value })}
+                  placeholder="e.g. 🌸, ✨, 💙"
+                  value={form.qt_emoji}
+                  onChange={setField('qt_emoji')}
                 />
               </div>
             </div>
 
             <div className="edit-row">
-              <div className="field">
-                <label>YouTube Link (yt_link)</label>
-                <input
-                  type="url"
-                  className="edit-input"
-                  placeholder="https://youtu.be/..."
-                  value={form.yt_link}
-                  onChange={(e) => setForm({ ...form, yt_link: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label>Start Timestamp (yt_time)</label>
-                <input
-                  type="text"
-                  className="edit-input"
-                  placeholder="e.g. 1:33"
-                  value={form.yt_time}
-                  onChange={(e) => setForm({ ...form, yt_time: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="edit-row">
-              <div className="field">
-                <label>Future Goal</label>
-                <input
-                  type="text"
-                  className="edit-input"
-                  value={form.future_goal}
-                  onChange={(e) => setForm({ ...form, future_goal: e.target.value })}
-                />
-              </div>
               <div className="field">
                 <label>Instagram Handle</label>
                 <input
                   type="text"
                   className="edit-input"
+                  placeholder="@username"
                   value={form.instagram}
-                  onChange={(e) => setForm({ ...form, instagram: e.target.value })}
+                  onChange={setField('instagram')}
+                />
+              </div>
+              <div className="field">
+                <label>House</label>
+                <input
+                  type="text"
+                  list="jnv-house-opts"
+                  className="edit-input"
+                  placeholder="Aravali, Nilgiri, Shivalik, Udaygiri"
+                  value={form.house}
+                  onChange={setField('house')}
+                />
+                <datalist id="jnv-house-opts">
+                  <option value="Aravali" />
+                  <option value="Nilgiri" />
+                  <option value="Shivalik" />
+                  <option value="Udaygiri" />
+                </datalist>
+              </div>
+            </div>
+
+            <div className="edit-row">
+              <div className="field">
+                <label>Class</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="12"
+                  value={form.class}
+                  onChange={setField('class')}
+                />
+              </div>
+              <div className="field">
+                <label>Section / Stream</label>
+                <input
+                  type="text"
+                  list="jnv-sec-opts"
+                  className="edit-input"
+                  placeholder="Maths / Bio / A / B"
+                  value={form.section}
+                  onChange={setField('section')}
+                />
+                <datalist id="jnv-sec-opts">
+                  <option value="Maths" />
+                  <option value="Bio" />
+                </datalist>
+              </div>
+            </div>
+
+            <div className="field">
+              <label>Roll No.</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. 14"
+                value={form.roll_no}
+                onChange={setField('roll_no')}
+              />
+            </div>
+
+            <div className="field">
+              <label>Bio (Line 1 appears in handwritten style; extra lines appear below)</label>
+              <textarea
+                rows={3}
+                className="edit-input"
+                value={form.bio}
+                onChange={setField('bio')}
+                placeholder="Write a short bio about yourself…"
+              />
+            </div>
+
+            {/* 2. Academics & Future Dreams */}
+            <EditSectionHeader
+              title="2. Academics & Dreams"
+              subtitle="Separate multiple subjects or achievements with commas."
+            />
+
+            <div className="field">
+              <label>Future Goal</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Software Engineer, Doctor, IAS Officer…"
+                value={form.future_goal}
+                onChange={setField('future_goal')}
+              />
+            </div>
+
+            <div className="field">
+              <label>Favourite Subjects (comma-separated)</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Physics, Mathematics, Computer Science"
+                value={form.favourite_subject}
+                onChange={setField('favourite_subject')}
+              />
+            </div>
+
+            <div className="field">
+              <label>Achievements (comma-separated)</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Regional Volleyball, Science Olympiad"
+                value={form.achievements}
+                onChange={setField('achievements')}
+              />
+            </div>
+
+            {/* 3. Hobbies & Interests */}
+            <EditSectionHeader
+              title="3. Hobbies & Interests"
+              subtitle="Separate multiple items with commas."
+            />
+
+            <div className="edit-row">
+              <div className="field">
+                <label>Hobbies</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="e.g. Sketching, Guitar, Reading"
+                  value={form.hobbies}
+                  onChange={setField('hobbies')}
+                />
+              </div>
+              <div className="field">
+                <label>Interests</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="e.g. Astrophysics, Cinema, Coding"
+                  value={form.interests}
+                  onChange={setField('interests')}
+                />
+              </div>
+            </div>
+
+            {/* 4. Favourites & Song Player */}
+            <EditSectionHeader
+              title="4. Favourites, Song & Hidden Talent"
+              subtitle="Add a YouTube link & timestamp so classmates can play your track on your page."
+            />
+
+            <div className="edit-row">
+              <div className="field">
+                <label>Favourite Book</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  value={form.favourite_book}
+                  onChange={setField('favourite_book')}
+                />
+              </div>
+              <div className="field">
+                <label>Favourite Movie</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  value={form.favourite_movie}
+                  onChange={setField('favourite_movie')}
                 />
               </div>
             </div>
 
             <div className="field">
-              <label>One More Thing — Title (Shown on Your Profile)</label>
+              <label>Favourite Song</label>
               <input
                 type="text"
                 className="edit-input"
-                value={form.anything_else}
-                onChange={(e) => setForm({ ...form, anything_else: e.target.value })}
+                value={form.favourite_song}
+                onChange={setField('favourite_song')}
+              />
+            </div>
+
+            <div className="edit-row">
+              <div className="field">
+                <label>YouTube Song Link (yt_link)</label>
+                <input
+                  type="url"
+                  className="edit-input"
+                  placeholder="https://youtu.be/..."
+                  value={form.yt_link}
+                  onChange={setField('yt_link')}
+                />
+              </div>
+              <div className="field">
+                <label>Song Start Timestamp (yt_time)</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="e.g. 1:33"
+                  value={form.yt_time}
+                  onChange={setField('yt_time')}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label>Favourite Quote</label>
+              <textarea
+                rows={2}
+                className="edit-input"
+                value={form.favourite_quote}
+                onChange={setField('favourite_quote')}
               />
             </div>
 
             <div className="field">
-              <label>One More Thing — Note (Shown on Your Profile)</label>
+              <label>Hidden Talent (revealed when classmates tap the flip card)</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Can mimic every teacher, Beatboxing…"
+                value={form.hidden_talent}
+                onChange={setField('hidden_talent')}
+              />
+            </div>
+
+            {/* 5. Navodaya Diaries */}
+            <EditSectionHeader
+              title="5. Navodaya Diaries"
+              subtitle="Your timeline of memories from JNV."
+            />
+
+            <div className="field">
+              <label>What Navodaya Means to Me</label>
+              <textarea
+                rows={2}
+                className="edit-input"
+                value={form.navodaya_means}
+                onChange={setField('navodaya_means')}
+              />
+            </div>
+
+            <div className="field">
+              <label>Favourite JNV Memory</label>
+              <textarea
+                rows={2}
+                className="edit-input"
+                value={form.favourite_jnv_memory}
+                onChange={setField('favourite_jnv_memory')}
+              />
+            </div>
+
+            <div className="field">
+              <label>What I’ll Miss</label>
+              <input
+                type="text"
+                className="edit-input"
+                value={form.what_i_will_miss}
+                onChange={setField('what_i_will_miss')}
+              />
+            </div>
+
+            <div className="edit-row">
+              <div className="field">
+                <label>Favourite Teacher</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  value={form.favourite_teacher}
+                  onChange={setField('favourite_teacher')}
+                />
+              </div>
+              <div className="field">
+                <label>Why? (Favourite Teacher Reason)</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  value={form.favourite_teacher_reason}
+                  onChange={setField('favourite_teacher_reason')}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label>How JNV Changed Me</label>
+              <textarea
+                rows={2}
+                className="edit-input"
+                value={form.how_jnv_changed_me}
+                onChange={setField('how_jnv_changed_me')}
+              />
+            </div>
+
+            {/* 6. One More Thing */}
+            <EditSectionHeader
+              title="6. One More Thing…"
+              subtitle="Closing sign-off card near the bottom of your profile."
+            />
+
+            <div className="field">
+              <label>One More Thing — Headline</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Bas itna hi!"
+                value={form.anything_else}
+                onChange={setField('anything_else')}
+              />
+            </div>
+
+            <div className="field">
+              <label>One More Thing — Note</label>
               <textarea
                 rows={3}
                 className="edit-input"
                 value={form.anything_else_brief}
-                onChange={(e) => setForm({ ...form, anything_else_brief: e.target.value })}
+                onChange={setField('anything_else_brief')}
               />
             </div>
 
             <button type="submit" className="btn solid" disabled={saving}>
-              {saving ? 'Saving…' : 'Save Changes ✨'}
+              {saving ? 'Saving…' : 'Save All Changes ✨'}
             </button>
           </form>
         </section>
