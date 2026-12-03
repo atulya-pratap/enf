@@ -133,7 +133,7 @@ const siteData = {
 const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
 const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
 
-// Put your own student ID here (visible in Batch Vault as "Verified · ID #...") to see senders on profile pages
+// Put your own student ID here (visible in Batch Vault as "Verified · ID #...") to see nickname senders on profile pages
 const ADMIN_STUDENT_ID = '';
 
 const SESSION_KEY = 'chronicle_student_session_id';
@@ -305,6 +305,8 @@ export default function App() {
   const [activityLogs, setActivityLogs] = useState([]);
   const [confessionsData, setConfessionsData] = useState([]);
   const [nicknamesData, setNicknamesData] = useState([]);
+  const [profileLikesData, setProfileLikesData] = useState([]);
+  const [profileVibesData, setProfileVibesData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [toast, setToast] = useState('');
@@ -466,6 +468,35 @@ export default function App() {
     })();
   }, []);
 
+  // Fetch real profile likes & real vibe counts from Supabase
+  const loadEngagement = useCallback(async () => {
+    try {
+      const [likesRes, vibesRes] = await Promise.all([
+        supabase
+          .from('profile_likes')
+          .select('id, target_student_id, liker_student_id, created_at')
+          .limit(10000),
+        supabase
+          .from('profile_vibes')
+          .select('id, target_student_id, vibe_key')
+          .limit(20000),
+      ]);
+
+      if (!likesRes.error && Array.isArray(likesRes.data)) {
+        setProfileLikesData(likesRes.data);
+      }
+      if (!vibesRes.error && Array.isArray(vibesRes.data)) {
+        setProfileVibesData(vibesRes.data);
+      }
+    } catch (err) {
+      console.error('Could not load profile engagement:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadEngagement();
+  }, [loadEngagement]);
+
   // Fetch anonymous nicknames (only select author_student_id when logged in as admin)
   const loadNicknames = useCallback(async () => {
     try {
@@ -579,6 +610,29 @@ export default function App() {
   const activeProfileList =
     profileSlug && activeList.some((p) => getStudentSlug(p) === profileSlug) ? activeList : people;
   const activePerson = activeProfileIndex >= 0 ? activeProfileList[activeProfileIndex] : null;
+
+  // Compute real like count, liked state, and real vibe counts for the currently viewed profile
+  const activeLikeStats = useMemo(() => {
+    if (!activePerson) return { count: 0, liked: false };
+    const targetId = String(activePerson.id);
+    const matching = profileLikesData.filter((row) => String(row.target_student_id) === targetId);
+    const liked = Boolean(
+      currentUser && matching.some((row) => String(row.liker_student_id) === String(currentUser.id))
+    );
+    return { count: matching.length, liked };
+  }, [activePerson, profileLikesData, currentUser]);
+
+  const activeVibeCounts = useMemo(() => {
+    const counts = { heart: 0, sparkle: 0, rocket: 0, noodle: 0 };
+    if (!activePerson) return counts;
+    const targetId = String(activePerson.id);
+    for (const row of profileVibesData) {
+      if (String(row.target_student_id) === targetId && row.vibe_key in counts) {
+        counts[row.vibe_key] += 1;
+      }
+    }
+    return counts;
+  }, [activePerson, profileVibesData]);
 
   // 1. Track initial session start
   useEffect(() => {
@@ -924,7 +978,6 @@ export default function App() {
       throw new Error(error.message || 'Could not save nickname.');
     }
 
-    // Optimistically show immediately, then sync from Supabase
     setNicknamesData((prev) => [
       ...prev,
       {
@@ -953,6 +1006,88 @@ export default function App() {
     }
     setNicknamesData((prev) => prev.filter((n) => String(n.id) !== String(nicknameId)));
     say('Nickname removed');
+  };
+
+  const handleToggleProfileLike = async (targetStudentId, forceLikeOnly = false) => {
+    if (!currentUser) return;
+    const targetId = String(targetStudentId);
+    const likerId = String(currentUser.id);
+    const alreadyLiked = profileLikesData.some(
+      (row) => String(row.target_student_id) === targetId && String(row.liker_student_id) === likerId
+    );
+
+    if (alreadyLiked) {
+      if (forceLikeOnly) return;
+      setProfileLikesData((prev) =>
+        prev.filter(
+          (row) => !(String(row.target_student_id) === targetId && String(row.liker_student_id) === likerId)
+        )
+      );
+      const { error } = await supabase
+        .from('profile_likes')
+        .delete()
+        .match({ target_student_id: targetId, liker_student_id: likerId });
+      if (error) {
+        console.error('Could not unlike profile:', error);
+        loadEngagement();
+        return;
+      }
+      trackActivity('profile_unlike', { targetStudentId });
+    } else {
+      setProfileLikesData((prev) => [
+        ...prev,
+        {
+          id: `temp-${Date.now()}`,
+          target_student_id: targetId,
+          liker_student_id: likerId,
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      const { error } = await supabase
+        .from('profile_likes')
+        .insert([{ target_student_id: targetId, liker_student_id: likerId }]);
+      if (error) {
+        console.error('Could not like profile:', error);
+        loadEngagement();
+        return;
+      }
+      trackActivity('profile_like', { targetStudentId });
+    }
+  };
+
+  const handleSendProfileVibe = async (targetStudentId, vibeKey) => {
+    const targetId = String(targetStudentId);
+    const senderId = currentUser ? String(currentUser.id) : null;
+
+    setProfileVibesData((prev) => [
+      ...prev,
+      {
+        id: `temp-${Date.now()}-${Math.random()}`,
+        target_student_id: targetId,
+        sender_student_id: senderId,
+        vibe_key: vibeKey,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+
+    const { error } = await supabase.from('profile_vibes').insert([
+      {
+        target_student_id: targetId,
+        sender_student_id: senderId,
+        vibe_key: vibeKey,
+      },
+    ]);
+
+    if (error) {
+      console.error('Could not save vibe:', error);
+      loadEngagement();
+      return;
+    }
+
+    trackActivity('vibe_sent', {
+      targetStudentId,
+      meta: { vibe_key: vibeKey },
+    });
   };
 
   const openProfile = useCallback((person, fromSection) => {
@@ -1038,8 +1173,13 @@ export default function App() {
         theme={theme}
         currentUser={currentUser}
         isAdmin={isAdmin}
+        likeCount={activeLikeStats.count}
+        isLiked={activeLikeStats.liked}
+        vibeCounts={activeVibeCounts}
         nicknames={resolvedNicknames}
         submissions={resolvedSubmissions}
+        onToggleLike={handleToggleProfileLike}
+        onSendVibe={handleSendProfileVibe}
         onAddNickname={handleCreateNickname}
         onDeleteNickname={handleDeleteNickname}
         onTrackActivity={trackActivity}
