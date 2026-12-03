@@ -839,12 +839,93 @@
 .sp-vibe-btn[data-k='noodle'] .sp-vibe-num { color: #fdba74; }
 .sp-particle { position: fixed; pointer-events: none; z-index: 40; font-size: 20px; will-change: transform, opacity; }
 
-/* ---------- One More Thing, Classmate Notes & Footer ---------- */
+/* ---------- One More Thing, Nicknames, Classmate Notes & Footer ---------- */
 .sp-last p { margin: 8px 0 0; }
 .sp-bas {
   display: inline-block;
   font: 600 clamp(44px, 13vw, 62px)/1.15 'Caveat', 'Segoe Script', cursive;
   animation: sp-shine 6s linear infinite, sp-wig 7s ease-in-out infinite;
+}
+
+.sp-nick-card {
+  text-align: left;
+}
+.sp-nick-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+.sp-nick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 99px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  background: linear-gradient(135deg, rgba(110, 168, 255, 0.14), rgba(167, 139, 250, 0.16));
+  border: 1px solid var(--gold);
+  box-shadow: 0 4px 14px -8px var(--gold);
+}
+.sp-nick-by {
+  font-size: 10px !important;
+  letter-spacing: 0.04em !important;
+  text-transform: none !important;
+  color: var(--gold) !important;
+  opacity: 0.9;
+}
+.sp-nick-del {
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  color: var(--mut);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sp-nick-del:hover {
+  color: #ff7b84;
+}
+.sp-nick-empty {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: var(--mut);
+}
+.sp-nick-form {
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+.sp-nick-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sp-nick-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 99px;
+}
+.sp-nick-btn {
+  flex-shrink: 0;
+  background: linear-gradient(135deg, var(--a), var(--b));
+  color: #fff;
+  border-color: transparent;
+}
+.sp-nick-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sp-nick-login {
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  text-align: center;
+}
+.sp-nick-login small {
+  display: block;
 }
 
 .sp-note-form { text-align: left; }
