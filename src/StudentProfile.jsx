@@ -130,6 +130,7 @@ export default function StudentProfile({
 
   const [nicknameInput, setNicknameInput] = useState('');
   const [savingNickname, setSavingNickname] = useState(false);
+  const [nickFeedback, setNickFeedback] = useState(null);
 
   const [wallNotes, setWallNotes] = useState([]);
   const [noteText, setNoteText] = useState('');
@@ -219,6 +220,7 @@ export default function StudentProfile({
     setSongDur(defaultDur);
     setSongStatus(songLabel ? `Paused • ${songLabel}` : '');
     setNicknameInput('');
+    setNickFeedback(null);
     setNoteText('');
     pendingPlayRef.current = false;
     startedOnceRef.current = false;
@@ -560,11 +562,16 @@ export default function StudentProfile({
     if (!currentUser || !trimmed || savingNickname) return;
 
     setSavingNickname(true);
+    setNickFeedback(null);
     try {
       await onAddNickname?.(person.id, trimmed);
       setNicknameInput('');
-    } catch {
-      // Error toast is handled by App.jsx
+      setNickFeedback({ type: 'ok', text: 'Nickname added anonymously! 🏷️' });
+    } catch (err) {
+      setNickFeedback({
+        type: 'err',
+        text: err?.message || 'Could not add nickname. Check Supabase SQL setup.',
+      });
     } finally {
       setSavingNickname(false);
     }
@@ -1444,7 +1451,10 @@ export default function StudentProfile({
                     className="sp-note-input sp-nick-input"
                     placeholder="e.g. Chhota Bheem, Einstein, Maggi King…"
                     value={nicknameInput}
-                    onChange={(e) => setNicknameInput(e.target.value)}
+                    onChange={(e) => {
+                      setNicknameInput(e.target.value);
+                      if (nickFeedback) setNickFeedback(null);
+                    }}
                   />
                   <button
                     type="submit"
@@ -1454,6 +1464,14 @@ export default function StudentProfile({
                     {savingNickname ? 'Adding…' : 'Add 🏷️'}
                   </button>
                 </div>
+                {nickFeedback && (
+                  <p
+                    className={`sp-nick-msg ${nickFeedback.type === 'err' ? 'err' : 'ok'}`}
+                    role="status"
+                  >
+                    {nickFeedback.text}
+                  </p>
+                )}
               </form>
             ) : (
               <div className="sp-nick-login">
