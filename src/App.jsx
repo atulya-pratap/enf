@@ -12,7 +12,6 @@ const FONTS =
   'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Caveat:wght@600;700&display=swap';
 const IMG = (src, w = 800) => {
   if (!src) return '';
-  // If it's already a full URL, local path (/photo.jpg), or data URL, return it directly
   if (/^(https?:)?\/\/|^\/|^data:|^blob:/i.test(src.trim())) return src.trim();
   return `https://images.unsplash.com/${src.trim()}?q=75&w=${w}&auto=format&fit=crop`;
 };
@@ -26,7 +25,6 @@ const siteData = {
     sticker: 'Edition 2025-27',
     headline: ['Two years', 'worth', 'keeping.'],
     lede: 'A magazine of the people, places, and quiet spaces between the bells that made our school days ours.',
-    // Paste your cover photo URL directly here:
     cover: 'https://imgh.in/host/tgk9hx',
     footerBye: 'The batch ends.',
     footerSign: 'The memories don’t.',
@@ -135,7 +133,7 @@ const siteData = {
 const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
 const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
 
-// Put your own numeric student ID here (e.g. '12') so only you can see who gave each nickname
+// Put your own student ID here (visible in Batch Vault as "Verified · ID #...") to see senders on profile pages
 const ADMIN_STUDENT_ID = '';
 
 const SESSION_KEY = 'chronicle_student_session_id';
@@ -469,26 +467,28 @@ export default function App() {
   }, []);
 
   // Fetch anonymous nicknames (only select author_student_id when logged in as admin)
-  useEffect(() => {
-    (async () => {
-      try {
-        const columns = isAdmin
-          ? 'id, target_student_id, author_student_id, nickname, created_at'
-          : 'id, target_student_id, nickname, created_at';
+  const loadNicknames = useCallback(async () => {
+    try {
+      const columns = isAdmin
+        ? 'id, target_student_id, author_student_id, nickname, created_at'
+        : 'id, target_student_id, nickname, created_at';
 
-        const { data, error } = await supabase
-          .from('nicknames')
-          .select(columns)
-          .order('created_at', { ascending: true });
+      const { data, error } = await supabase
+        .from('nicknames')
+        .select(columns)
+        .order('created_at', { ascending: true });
 
-        if (!error && Array.isArray(data)) {
-          setNicknamesData(data);
-        }
-      } catch (err) {
-        console.error('Could not load nicknames:', err);
+      if (!error && Array.isArray(data)) {
+        setNicknamesData(data);
       }
-    })();
+    } catch (err) {
+      console.error('Could not load nicknames:', err);
+    }
   }, [isAdmin]);
+
+  useEffect(() => {
+    loadNicknames();
+  }, [loadNicknames]);
 
   // Fetch activity logs & anonymous confessions ONLY when logged in
   useEffect(() => {
@@ -610,7 +610,7 @@ export default function App() {
     });
   }, [page, hash, vaultTab, currentUserId, trackActivity]);
 
-  // 3. Track profile views & dwell duration (how long someone stays on a classmate's profile)
+  // 3. Track profile views & dwell duration
   const flushProfileDwell = useCallback(() => {
     const visit = activeProfileVisitRef.current;
     if (!visit) return;
@@ -896,7 +896,9 @@ export default function App() {
   };
 
   const handleCreateNickname = async (targetStudentId, rawNickname) => {
-    if (!currentUser) return;
+    if (!currentUser) {
+      throw new Error('Please log in first.');
+    }
     const cleanNick = String(rawNickname || '').trim();
     if (!cleanNick) return;
 
@@ -906,47 +908,40 @@ export default function App() {
         String(n.nickname || '').trim().toLowerCase() === cleanNick.toLowerCase()
     );
     if (duplicate) {
-      say('That nickname is already on their wall!');
-      return;
+      throw new Error('That nickname is already on their wall!');
     }
 
-    const targetIdVal = Number.isFinite(Number(targetStudentId))
-      ? Number(targetStudentId)
-      : targetStudentId;
-    const authorIdVal = Number.isFinite(Number(currentUser.id))
-      ? Number(currentUser.id)
-      : currentUser.id;
+    const rowToInsert = {
+      target_student_id: String(targetStudentId),
+      author_student_id: String(currentUser.id),
+      nickname: cleanNick,
+    };
 
-    const selectCols = isAdmin
-      ? 'id, target_student_id, author_student_id, nickname, created_at'
-      : 'id, target_student_id, nickname, created_at';
-
-    const { data, error } = await supabase
-      .from('nicknames')
-      .insert([
-        {
-          target_student_id: targetIdVal,
-          author_student_id: authorIdVal,
-          nickname: cleanNick,
-        },
-      ])
-      .select(selectCols)
-      .single();
+    const { error } = await supabase.from('nicknames').insert([rowToInsert]);
 
     if (error) {
       console.error('Supabase nickname insert error:', error);
-      say(`Could not save nickname: ${error.message}`);
-      throw error;
+      throw new Error(error.message || 'Could not save nickname.');
     }
 
-    if (data) {
-      setNicknamesData((prev) => [...prev, data]);
-      trackActivity('nickname_added', {
-        targetStudentId: targetIdVal,
-        meta: { nickname: cleanNick },
-      });
-      say('Nickname added anonymously! 🏷️');
-    }
+    // Optimistically show immediately, then sync from Supabase
+    setNicknamesData((prev) => [
+      ...prev,
+      {
+        id: `temp-${Date.now()}`,
+        target_student_id: String(targetStudentId),
+        ...(isAdmin ? { author_student_id: String(currentUser.id) } : {}),
+        nickname: cleanNick,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    await loadNicknames();
+
+    trackActivity('nickname_added', {
+      targetStudentId,
+      meta: { nickname: cleanNick },
+    });
+    say('Nickname added anonymously! 🏷️');
   };
 
   const handleDeleteNickname = async (nicknameId) => {
