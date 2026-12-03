@@ -1,1642 +1,1726 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { createClient } from '@supabase/supabase-js';
-import StudentProfile from './StudentProfile.jsx';
-import LoginPage from './LoginPage.jsx';
-import ExclusiveVault from './ExclusiveVault.jsx';
-import './App.css';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { flushSync } from 'react-dom';
+import './StudentProfile.css';
 
-// Publishable key: safe to ship, but keep Row Level Security ON (public = read-only) for the student table.
-const supabase = createClient('https://pzplzdgdlnjfwbklxbfd.supabase.co', 'sb_publishable_N3pli21Nl9PtLXeFkiuizg_W5Aw5MpM');
+const PROFILE_FONTS =
+  'https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Playfair+Display:ital,wght@0,600;1,500&family=Poppins:wght@300;400;500;600&display=swap';
 
-const FONTS =
-  'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Caveat:wght@600;700&display=swap';
-const IMG = (src, w = 800) => {
-  if (!src) return '';
-  if (/^(https?:)?\/\/|^\/|^data:|^blob:/i.test(src.trim())) return src.trim();
-  return `https://images.unsplash.com/${src.trim()}?q=75&w=${w}&auto=format&fit=crop`;
-};
-const sized = (u, w) => (u && u.includes('unsplash.com') ? u.replace(/([?&])w=\d+/, `$1w=${w}`) : u);
-const hide = (e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement.classList.add('noimg'); };
-
-const siteData = {
-  meta: {
-    brand: 'The Chronicle',
-    note: 'JNV Varanasi, 2025-27, with love',
-    sticker: 'Edition 2025-27',
-    headline: ['Two years', 'worth', 'keeping.'],
-    lede: 'A magazine of the people, places, and quiet spaces between the bells that made our school days ours.',
-    cover: 'https://imgh.in/host/tgk9hx',
-    footerBye: 'The batch ends.',
-    footerSign: 'The memories don’t.',
-    finePrint: 'Made with love by JNV Varanasi, Edition 2025-27.',
-    submitUrl: '',
-  },
-  contents: [
-    { p: '02', t: 'A note from us', to: 'note' },
-    { p: '04', t: 'People of the batch', to: 'people-preview' },
-    { p: '08', t: 'Stories between the bells', to: 'stories' },
-    { p: '12', t: 'Campus in frames', to: 'photos' },
-    { p: '16', t: 'Creative margins', to: 'creative' },
-  ],
-  wallScribbles: [
-    { text: 'Mane marna h!!', color: '#E8384F', rotate: '-4deg', size: '2.1rem' },
-    { text: 'aaj 2 bje class nhi h ', color: '#12A150', rotate: '3deg' },
-    { text: 'Ajay sir’s Amplitude ', color: '#8A4DFF', rotate: '-2deg' },
-    { text: '1:30 PM mess whistle', color: '#E5780A', rotate: '4deg', size: '1.95rem' },
-    { text: 'Gazab haal h yr!!', color: '#3B6CFF', rotate: '-3deg' },
-    { text: 'Gandhi ji', color: '#D6338A', rotate: '2deg' },
-    { text: 'Spot the difference: Raju Sir’s Monday vs Tuesday outfit.', color: '#0E8FA6', rotate: '-3deg', size: '1.9rem' },
-    { text: 'don’t forget us', color: '#E8384F', rotate: '3deg' },
-    { text: 'see you at the reunion', color: '#12A150', rotate: '-2deg' },
-  ],
-  intro: {
-    greeting: 'Dear Batch of 2025–27,',
-    paragraphs: [
-      'This wasn’t just another year at JNV. It was morning assemblies, familiar faces in every corridor, teachers whose words became our inside jokes, long-hours classes, last-minute practical files, and laughter that somehow never stopped..',
-      'Two years of studying, making memories, finding our people, and turning this campus into a part of ourselves are slowly becoming stories we’ll tell someday.',
-      'So we made this: a little piece of our Navodaya. Our people, our teachers, our chaos, our memories, and everything that made JNV Varanasi home..',
-    ],
-    signOff: 'Forever Navodayans — Batch 2025–27',
-  },
-  peopleFallback: [
-    { id: '1', name: 'Ananya S.', class: 'XII', section: 'A', house: 'Aravali', roll_no: 1, quote: 'batch of 2025-27' },
-    { id: '2', name: 'Rahul M.', class: 'XII', section: 'A', house: 'Nilgiri', roll_no: 2, quote: 'mess duty survivor' },
-    { id: '3', name: 'Priya V.', class: 'XII', section: 'B', house: 'Shivalik', roll_no: 3, quote: 'midnight study circle' },
-    { id: '4', name: 'Aarav K.', class: 'XII', section: 'B', house: 'Udaygiri', roll_no: 4, quote: 'evening games captain' },
-  ],
-  storiesFallback: [
-    {
-      id: 'f-1',
-      title: 'The Quiet Before the Bell',
-      category: 'Campus Life',
-      authorName: 'Ananya S., Class XI',
-      excerpt: 'At 5:30 AM, before the PT whistle blows, the campus belongs to the fog and the early risers.',
-      content:
-        'At 5:30 AM, before the PT whistle blows across the ground, JNV Varanasi belongs entirely to the winter fog and the early risers. The corridors still hold the echo of last night’s whispered exam prep, the mess chimney sends up its first curl of smoke, and for fifteen quiet minutes, five hundred teenagers share the same stillness before the morning bell sets everything in motion.',
-      image_url: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=75&w=800&auto=format&fit=crop',
-      color_class: 'c6',
-    },
-    {
-      id: 'f-2',
-      title: 'Mess Duty Memoirs',
-      category: 'Hostel Stories',
-      authorName: 'Rahul M., Class XII',
-      excerpt: 'Serving hundreds of students teaches you more about management than any textbook ever could.',
-      content:
-        'From counting steel plates at 6:45 AM to negotiating extra gulab jamuns on Sunday afternoon, mess duty is a rite of passage every Navodayan remembers. You learn logistics, diplomacy, and how to spot a friend trying to sneak back into the line twice.',
-      image_url: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=75&w=800&auto=format&fit=crop',
-      color_class: 'c5',
-    },
-    {
-      id: 'f-3',
-      title: 'Beyond the Whiteboard',
-      category: 'Academics',
-      authorName: 'Priya V., Class X',
-      excerpt: 'When the syllabus ends, the real learning begins. A look at our late-night study circles.',
-      content:
-        'Long after night prep officially ends, the real peer-teaching happens in hostel rooms with half-charged emergency lamps, borrowed NCERT margins, and someone insisting that one quick cup of Maggi will solve organic chemistry.',
-      image_url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?q=75&w=800&auto=format&fit=crop',
-      color_class: 'c2',
-    },
-  ],
-  photosFallback: [
-    { id: 'p-1', excerpt: 'the last assembly', image_url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?q=75&w=800&auto=format&fit=crop', color_class: 'c6' },
-    { id: 'p-2', excerpt: 'mess, 7:15 sharp', image_url: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=75&w=800&auto=format&fit=crop', color_class: 'c5' },
-    { id: 'p-3', excerpt: 'evening games', image_url: '', color_class: 'c3' },
-    { id: 'p-4', excerpt: 'hostel corridor', image_url: '', color_class: 'c4' },
-    { id: 'p-5', excerpt: 'the back bench', image_url: '', color_class: 'c2' },
-  ],
-  creativeFallback: [
-    {
-      id: 'c-1',
-      title: 'Last Bell Echoes',
-      category: 'Poem',
-      authorName: 'Kavya R.',
-      excerpt: 'Seven years folded into one final signature on a white shirt.',
-      content:
-        'Seven years folded into one final signature on a white shirt, and a gate we never thought we would walk out of without looking back.',
-      color_class: 'c5',
-    },
-    {
-      id: 'c-2',
-      title: 'Notes From the Back Bench',
-      category: 'Sketch & Prose',
-      authorName: 'Devansh T.',
-      excerpt: 'Every margin holds a doodle, a countdown to vacation, and a joke only our row understood.',
-      content:
-        'Every margin holds a doodle, a countdown to vacation, and a joke only our row understood while the chalk kept tapping on the board.',
-      color_class: 'c3',
-    },
-  ],
-};
-
-const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
-const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
-
-// Put your own student ID here (visible in Batch Vault as "Verified · ID #...") to see senders on profile pages
-const ADMIN_STUDENT_ID = '';
-
-const SESSION_KEY = 'chronicle_student_session_id';
-const DEVICE_ID_KEY = 'chronicle_device_id';
-const TAB_SESSION_KEY = 'chronicle_tab_session_id';
-
-const makeUid = (prefix) =>
-  `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
-
-const getDeviceId = () => {
-  try {
-    let id = localStorage.getItem(DEVICE_ID_KEY);
-    if (!id) {
-      id = makeUid('dev');
-      localStorage.setItem(DEVICE_ID_KEY, id);
-    }
-    return id;
-  } catch {
-    return 'dev_unknown';
-  }
-};
-
-const getTabSessionId = () => {
-  try {
-    let id = sessionStorage.getItem(TAB_SESSION_KEY);
-    if (!id) {
-      id = makeUid('ses');
-      sessionStorage.setItem(TAB_SESSION_KEY, id);
-    }
-    return id;
-  } catch {
-    return 'ses_unknown';
-  }
-};
-
-const getDeviceInfo = () => {
-  const w = typeof window !== 'undefined' ? window.innerWidth : 0;
-  const h = typeof window !== 'undefined' ? window.innerHeight : 0;
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-  const deviceType = /Mobi|Android|iPhone/i.test(ua) || (w > 0 && w < 600)
-    ? 'mobile'
-    : /iPad|Tablet/i.test(ua) || (w >= 600 && w < 1024)
-      ? 'tablet'
-      : 'desktop';
-  return {
-    device_type: deviceType,
-    viewport: `${w}x${h}`,
-    referrer: typeof document !== 'undefined' && document.referrer ? document.referrer : null,
-  };
-};
+const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
 const getPhotoUrl = (p) => {
   const u = p?.image_url || p?.photo_url || p?.avatar_url || p?.photo || p?.image;
   return typeof u === 'string' && u.trim() !== '' ? u.trim() : null;
 };
 
-const getRollNumber = (p) => {
-  const r = p?.roll_no ?? p?.roll ?? p?.rollNo ?? p?.roll_number ?? p?.rollnumber;
+const getRoll = (p) => {
+  const r = p?.roll_no ?? p?.roll ?? p?.rollNo ?? p?.roll_number;
   if (r === null || r === undefined || String(r).trim() === '') return null;
   const n = Number(r);
   return Number.isFinite(n) ? String(Math.trunc(n)) : String(r).trim();
 };
 
-const getHouseClass = (house) => {
-  const h = String(house || '').trim().toLowerCase();
-  if (h.includes('aravali')) return 'house-aravali';
-  if (h.includes('nilgiri')) return 'house-nilgiri';
-  if (h.includes('shivalik')) return 'house-shivalik';
-  if (h.includes('udaygiri')) return 'house-udaygiri';
-  return '';
+const getInitials = (name) => {
+  const parts = clean(name).split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
-const getStudentSlug = (p) => String(p?.id ?? p?.name ?? '').trim();
-
-const stripSecret = (student) => {
-  if (!student) return null;
-  const { password: _pw, ...safe } = student;
-  return safe;
+const parseInstagram = (raw) => {
+  const s = clean(raw);
+  if (!s || /^none$/i.test(s) || /^null$/i.test(s)) return null;
+  const handle = s
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+    .replace(/^(www\.)?instagram\.com\//i, '')
+    .replace(/^@+/, '')
+    .replace(/\/+$/, '')
+    .split('?')[0]
+    .trim();
+  if (!handle || /^none$/i.test(handle)) return null;
+  return { handle: `@${handle}`, url: `https://instagram.com/${encodeURIComponent(handle)}` };
 };
 
-const sortStudents = (list) =>
-  [...list].sort((a, b) => {
-    const pa = getPhotoUrl(a) ? 1 : 0;
-    const pb = getPhotoUrl(b) ? 1 : 0;
-    if (pa !== pb) return pb - pa;
-    return (a?.name || '').trim().localeCompare((b?.name || '').trim(), undefined, { sensitivity: 'base' });
-  });
-
-const tagline = (p) => p.quote || p.favourite_quote || 'batch of 2025-27';
-
-function Photo({ person, w }) {
-  const [bad, setBad] = useState(false);
-  useEffect(() => { setBad(false); }, [person?.id, person?.photo_url]);
-  const url = bad ? null : getPhotoUrl(person);
-  return url ? (
-    <img src={sized(url, w)} alt={person.name} loading="lazy" decoding="async" onError={() => setBad(true)} />
-  ) : (
-    <b>{(person.name || '?').charAt(0).toUpperCase()}</b>
+const extractYouTubeId = (raw) => {
+  const s = clean(raw);
+  if (!s) return null;
+  const m = s.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/))([A-Za-z0-9_-]{11})/
   );
-}
+  if (m) return m[1];
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  return null;
+};
 
-function StudentCard({ person, index, onSelect }) {
-  const roll = getRollNumber(person);
-  const sub =
-    [person.role || (person.class ? `Class ${person.class}` : ''), roll ? `Roll ${roll}` : ''].filter(Boolean).join(', ') ||
-    'JNV Varanasi';
-  const slug = encodeURIComponent(getStudentSlug(person));
-  return (
-    <a
-      className="id"
-      href={`#profile/${slug}`}
-      onClick={(e) => {
-        e.preventDefault();
-        onSelect(person);
-      }}
-    >
-      <i className="slot" />
-      <div className={`ph ${badgeColors[index % badgeColors.length]}`}><Photo person={person} w={400} /></div>
-      <strong>{person.name}</strong>
-      <small>{sub}</small>
-      <em>{tagline(person)}</em>
-    </a>
-  );
-}
+const parseYtTime = (raw) => {
+  const s = clean(raw);
+  if (!s) return 0;
+  if (/^\d+$/.test(s)) return parseInt(s, 10);
+  const parts = s.split(':').map((p) => parseInt(p.trim(), 10));
+  if (parts.some((n) => Number.isNaN(n))) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+};
 
-function AuthorBadge({ author, onOpenProfile, compact = false }) {
-  const [bad, setBad] = useState(false);
-  if (!author) return null;
-  const pfp = !bad ? getPhotoUrl(author) : null;
+const splitItems = (raw, allowSlash = false) => {
+  const s = clean(raw).replace(/,+$/, '');
+  if (!s) return [];
+  const pattern = allowSlash ? /[,/](?![^()]*\))/ : /,(?![^()]*\))/;
+  return s
+    .split(pattern)
+    .map((x) => x.trim())
+    .filter(Boolean);
+};
 
-  return (
-    <button
-      type="button"
-      className={`author-pill ${compact ? 'compact' : ''}`}
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onOpenProfile(author);
-      }}
-      title={`View ${author.name}'s profile`}
-    >
-      <span className="author-av">
-        {pfp ? (
-          <img src={pfp} alt="" onError={() => setBad(true)} />
-        ) : (
-          author.name.charAt(0).toUpperCase()
-        )}
-      </span>
-      <span className="author-meta">
-        <b>{author.name}</b>
-        {!compact && author.house && <small>{author.house}</small>}
-      </span>
-      <span aria-hidden="true">↗</span>
-    </button>
-  );
-}
+const splitAchievements = (raw) => {
+  const s = clean(raw);
+  if (!s) return [];
+  if (s.includes(',')) return splitItems(s);
+  if (/\s+and\s+/i.test(s) && s.length < 70) {
+    return s.split(/\s+and\s+/i).map((x) => x.trim()).filter(Boolean);
+  }
+  return [s];
+};
 
-const Skeletons = ({ n }) =>
-  Array.from({ length: n }, (_, i) => (
-    <div className="id sk" key={i} aria-hidden="true">
-      <i className="slot" /><div className="blk" /><i className="l" /><i className="l s" />
-    </div>
-  ));
+const hashSeed = (str) => {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h;
+};
 
-export default function App() {
-  const m = siteData.meta;
-  const [peopleData, setPeopleData] = useState([]);
-  const [submissionsData, setSubmissionsData] = useState([]);
-  const [activityLogs, setActivityLogs] = useState([]);
-  const [confessionsData, setConfessionsData] = useState([]);
-  const [nicknamesData, setNicknamesData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
-  const [toast, setToast] = useState('');
-  const [toastOn, setToastOn] = useState(false);
-  const [returnHash, setReturnHash] = useState('people');
+const fmtTime = (sec) => {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+};
 
-  const [currentUserId, setCurrentUserId] = useState(() => {
-    try { return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; }
-  });
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [topPfpBad, setTopPfpBad] = useState(false);
-  const [readerItem, setReaderItem] = useState(null);
-
-  const wallRef = useRef(null);
+export default function StudentProfile({
+  person,
+  index,
+  total,
+  theme,
+  currentUser,
+  isAdmin = false,
+  nicknames = [],
+  submissions = [],
+  onAddNickname,
+  onDeleteNickname,
+  onToggleTheme,
+  onOpenMyProfile,
+  onOpenVault,
+  onOpenPeople,
+  onOpenLogin,
+  onLogout,
+  onBack,
+  onStep,
+}) {
+  const canvasRef = useRef(null);
+  const avatarRef = useRef(null);
+  const termRef = useRef(null);
   const userMenuRef = useRef(null);
+  const noteInputRef = useRef(null);
+  const nickInputRef = useRef(null);
 
-  // Analytics deduplication & dwell-time refs
-  const deviceIdRef = useRef(getDeviceId());
-  const sessionIdRef = useRef(getTabSessionId());
-  const sessionStartedRef = useRef(false);
-  const lastPageTrackedRef = useRef('');
-  const lastProfileTrackedRef = useRef('');
-  const profileSourceRef = useRef('direct_link');
-  const activeProfileVisitRef = useRef(null);
-  const lastSearchTrackedRef = useRef('');
+  const [progress, setProgress] = useState(0);
+  const [imgFailed, setImgFailed] = useState(false);
+  const [topPfpBad, setTopPfpBad] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [pfpOpen, setPfpOpen] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const [typedDream, setTypedDream] = useState('');
+  const [termVisible, setTermVisible] = useState(false);
 
-  const [theme, setTheme] = useState(() => {
-    try { const s = localStorage.getItem('theme'); if (s) return s; } catch {}
-    return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  });
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem('theme', theme); } catch {}
-  }, [theme]);
+  // Classmate Notes & Nickname Composer State
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerMode, setComposerMode] = useState(null); // null | 'note' | 'nickname'
+  const [nicknameInput, setNicknameInput] = useState('');
+  const [savingNickname, setSavingNickname] = useState(false);
+  const [composerFeedback, setComposerFeedback] = useState(null);
 
-  // Silent analytics tracker for user_activity table
-  const trackActivity = useCallback(
-    async (eventType, { targetStudentId = null, meta = {}, viewerOverrideId = undefined } = {}) => {
-      try {
-        const rawViewer = viewerOverrideId !== undefined ? viewerOverrideId : currentUserId;
-        const viewerId = rawViewer && Number.isFinite(Number(rawViewer)) ? Number(rawViewer) : null;
-        const targetId =
-          targetStudentId !== null && targetStudentId !== undefined && Number.isFinite(Number(targetStudentId))
-            ? Number(targetStudentId)
-            : null;
+  const [wallNotes, setWallNotes] = useState([]);
+  const [noteText, setNoteText] = useState('');
 
-        await supabase.from('user_activity').insert([
-          {
-            event_type: eventType,
-            viewer_id: viewerId,
-            target_student_id: targetId,
-            meta: {
-              session_id: sessionIdRef.current,
-              device_id: deviceIdRef.current,
-              ...meta,
-            },
-          },
-        ]);
-      } catch {
-        // Never interrupt user experience if analytics fails
-      }
-    },
-    [currentUserId]
+  // Dynamic YouTube link & timestamp from Supabase columns (yt_link, yt_time)
+  const ytVideoId = useMemo(() => extractYouTubeId(person.yt_link), [person.yt_link]);
+  const startSec = useMemo(() => {
+    const parsed = parseYtTime(person.yt_time);
+    return parsed > 0 ? parsed : ytVideoId ? 0 : 30;
+  }, [person.yt_time, ytVideoId]);
+  const defaultDur = Math.max(210, startSec + 60);
+
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [songStatus, setSongStatus] = useState('');
+  const [songPos, setSongPos] = useState(startSec);
+  const [songDur, setSongDur] = useState(defaultDur);
+  const ytPlayerRef = useRef(null);
+  const ytReadyRef = useRef(false);
+  const pendingPlayRef = useRef(false);
+  const startedOnceRef = useRef(false);
+
+  const studentKey = clean(person.id ?? person.name ?? 'student');
+  const defaultVibes = useMemo(() => {
+    if (clean(person.name).toLowerCase() === 'riya rai') {
+      return { heart: 55, sparkle: 33, rocket: 17, noodle: 23 };
+    }
+    const h = hashSeed(studentKey);
+    return {
+      heart: 18 + (h % 45),
+      sparkle: 12 + ((h >> 3) % 34),
+      rocket: 7 + ((h >> 6) % 22),
+      noodle: 9 + ((h >> 9) % 26),
+    };
+  }, [person.name, studentKey]);
+
+  const [vibes, setVibes] = useState(defaultVibes);
+  const [poppedKey, setPoppedKey] = useState(null);
+
+  // All stories, photos & creative works created by this student
+  const studentWorks = useMemo(
+    () => submissions.filter((item) => String(item.student_id) === String(person.id)),
+    [submissions, person.id]
   );
 
-  // Hash router: #profile/<id>, #login, #vault, #vault/<tab>, #people, or #top
-  const readHash = () => window.location.hash.replace(/^#\/?/, '');
-  const [hash, setHash] = useState(readHash);
+  // All anonymous nicknames given to this student
+  const studentNicknames = useMemo(
+    () => nicknames.filter((n) => String(n.target_student_id) === String(person.id)),
+    [nicknames, person.id]
+  );
+
   useEffect(() => {
-    const f = () => {
-      setHash(readHash());
-      setUserMenuOpen(false);
-    };
-    window.addEventListener('hashchange', f);
-    return () => window.removeEventListener('hashchange', f);
+    if (!document.querySelector(`link[href="${PROFILE_FONTS}"]`)) {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = PROFILE_FONTS;
+      document.head.appendChild(l);
+    }
   }, []);
 
-  const isProfile = hash.startsWith('profile/');
-  const isVault = hash === 'vault' || hash.startsWith('vault/');
-  const vaultTab = hash.startsWith('vault/') ? hash.slice('vault/'.length) : 'confessions';
-  const profileSlug = isProfile ? decodeURIComponent(hash.slice('profile/'.length)) : null;
-  const page = isProfile
-    ? 'profile'
-    : hash === 'login'
-      ? 'login'
-      : isVault
-        ? 'vault'
-        : hash === 'people'
-          ? 'people'
-          : 'home';
-
   useEffect(() => {
-    if (page === 'profile') return undefined;
-    if (page === 'people' || page === 'login' || page === 'vault' || !hash || hash === 'top') {
-      window.scrollTo({ top: 0 });
-      return undefined;
-    }
-    const t = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' }), 30);
-    return () => clearTimeout(t);
-  }, [hash, page]);
+    setTopPfpBad(false);
+  }, [currentUser?.id, currentUser?.photo_url]);
 
   useEffect(() => {
     if (!userMenuOpen) return undefined;
-    const onPointerDown = (e) => {
+    const onPointer = (e) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
         setUserMenuOpen(false);
       }
     };
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setUserMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
+    document.addEventListener('pointerdown', onPointer);
+    return () => document.removeEventListener('pointerdown', onPointer);
   }, [userMenuOpen]);
 
-  const currentUser = useMemo(() => {
-    if (!currentUserId) return null;
-    const found = peopleData.find((p) => String(p.id) === String(currentUserId));
-    return stripSecret(found);
-  }, [peopleData, currentUserId]);
+  const songLabel = clean(person.favourite_song) || (ytVideoId ? 'Favourite Track' : '');
 
-  const isAdmin = useMemo(() => {
-    if (!currentUser) return false;
-    if (ADMIN_STUDENT_ID && String(currentUser.id) === String(ADMIN_STUDENT_ID)) return true;
-    return currentUser.is_admin === true || String(currentUser.role || '').toLowerCase() === 'admin';
-  }, [currentUser]);
-
-  // Fetch students AND submissions from Supabase
   useEffect(() => {
-    (async () => {
-      try {
-        const [studentRes, subRes] = await Promise.all([
-          supabase.from('student').select('*'),
-          supabase
-            .from('submissions')
-            .select('*')
-            .eq('approved', true)
-            .order('created_at', { ascending: false }),
-        ]);
+    window.scrollTo({ top: 0 });
+    setImgFailed(false);
+    setPfpOpen(false);
+    setUserMenuOpen(false);
+    setFlipped(false);
+    setTypedDream('');
+    setTermVisible(false);
+    setIsPlaying(false);
+    setSongPos(startSec);
+    setSongDur(defaultDur);
+    setSongStatus(songLabel ? `Paused • ${songLabel}` : '');
+    setComposerOpen(false);
+    setComposerMode(null);
+    setNicknameInput('');
+    setComposerFeedback(null);
+    setNoteText('');
+    pendingPlayRef.current = false;
+    startedOnceRef.current = false;
 
-        if (studentRes.error) throw studentRes.error;
-        setPeopleData(studentRes.data && studentRes.data.length ? studentRes.data : siteData.peopleFallback);
+    try {
+      const savedVibes = JSON.parse(localStorage.getItem(`jnv-vibes-${studentKey}`) || 'null');
+      setVibes(savedVibes ? { ...defaultVibes, ...savedVibes } : defaultVibes);
+    } catch {
+      setVibes(defaultVibes);
+    }
 
-        if (subRes.error) {
-          console.error('Could not load submissions:', subRes.error.message);
-        } else if (Array.isArray(subRes.data)) {
-          setSubmissionsData(subRes.data);
-        }
-      } catch (err) {
-        console.error('Could not load data:', err);
-        setPeopleData(siteData.peopleFallback);
-      } finally {
-        setLoading(false);
+    try {
+      const savedNotes = JSON.parse(localStorage.getItem(`jnv-wall-notes-${studentKey}`) || '[]');
+      setWallNotes(Array.isArray(savedNotes) ? savedNotes : []);
+    } catch {
+      setWallNotes([]);
+    }
+  }, [studentKey, defaultVibes, songLabel, startSec, defaultDur]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'Escape') {
+        if (userMenuOpen) setUserMenuOpen(false);
+        else if (pfpOpen) setPfpOpen(false);
+        else onBack();
+      } else if (!pfpOpen && !userMenuOpen && total > 1) {
+        if (e.key === 'ArrowRight') onStep(1);
+        if (e.key === 'ArrowLeft') onStep(-1);
       }
-    })();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pfpOpen, userMenuOpen, onBack, onStep, total]);
+
+  useEffect(() => {
+    document.body.style.overflow = pfpOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [pfpOpen]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      setProgress(Math.min(100, Math.max(0, (window.scrollY / max) * 100)));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Fetch anonymous nicknames (only select author_student_id when logged in as admin)
-  const loadNicknames = useCallback(async () => {
-    try {
-      const columns = isAdmin
-        ? 'id, target_student_id, author_student_id, nickname, created_at'
-        : 'id, target_student_id, nickname, created_at';
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return undefined;
+    const cx = cv.getContext('2d');
+    let W = 0;
+    let H = 0;
+    let stars = [];
+    let raf = 0;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-      const { data, error } = await supabase
-        .from('nicknames')
-        .select(columns)
-        .order('created_at', { ascending: true });
+    const resize = () => {
+      const d = window.devicePixelRatio || 1;
+      W = cv.width = window.innerWidth * d;
+      H = cv.height = window.innerHeight * d;
+      stars = Array.from({ length: 70 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: (Math.random() * 1.4 + 0.4) * d,
+        p: Math.random() * 6.283,
+        s: Math.random() * 0.02 + 0.005,
+      }));
+    };
 
-      if (!error && Array.isArray(data)) {
-        setNicknamesData(data);
+    const draw = (t) => {
+      cx.clearRect(0, 0, W, H);
+      const starRgb = theme === 'dark' ? '255,255,255' : '124,100,220';
+      for (const s of stars) {
+        const a = 0.25 + 0.75 * Math.abs(Math.sin(s.p + t * s.s * 0.06));
+        cx.fillStyle = `rgba(${starRgb},${a * 0.85})`;
+        cx.beginPath();
+        cx.arc(s.x, s.y, s.r, 0, 6.283);
+        cx.fill();
       }
-    } catch (err) {
-      console.error('Could not load nicknames:', err);
-    }
-  }, [isAdmin]);
+      if (!reduced) raf = requestAnimationFrame(draw);
+    };
+
+    resize();
+    window.addEventListener('resize', resize);
+    raf = requestAnimationFrame(draw);
+    return () => {
+      window.removeEventListener('resize', resize);
+      cancelAnimationFrame(raf);
+    };
+  }, [theme]);
 
   useEffect(() => {
-    loadNicknames();
-  }, [loadNicknames]);
-
-  // Fetch activity logs & anonymous confessions ONLY when logged in
-  useEffect(() => {
-    if (!currentUserId) {
-      setActivityLogs([]);
-      setConfessionsData([]);
-      return;
-    }
-    (async () => {
-      try {
-        const [logsRes, confRes] = await Promise.all([
-          supabase
-            .from('activity_logs')
-            .select('*')
-            .order('updated_at', { ascending: false })
-            .limit(25),
-          supabase
-            .from('confessions')
-            .select('id, title, message, created_at')
-            .order('created_at', { ascending: false }),
-        ]);
-        if (!logsRes.error && logsRes.data) setActivityLogs(logsRes.data);
-        if (!confRes.error && confRes.data) setConfessionsData(confRes.data);
-      } catch (err) {
-        console.error('Could not load vault data:', err);
-      }
-    })();
-  }, [currentUserId]);
-
-  // Resolve sender names for nicknames ONLY when isAdmin is true
-  const resolvedNicknames = useMemo(() => {
-    const byId = new Map(peopleData.map((s) => [String(s.id), s.name]));
-    return nicknamesData.map((item) => ({
-      ...item,
-      authorName:
-        isAdmin && item.author_student_id != null
-          ? byId.get(String(item.author_student_id)) || `ID #${item.author_student_id}`
-          : null,
-    }));
-  }, [nicknamesData, peopleData, isAdmin]);
-
-  // Resolve each submission's author either from the Supabase join or from the loaded student map
-  const resolvedSubmissions = useMemo(() => {
-    const byId = new Map(peopleData.map((s) => [String(s.id), stripSecret(s)]));
-    return submissionsData.map((sub) => {
-      const joined = Array.isArray(sub.author) ? sub.author[0] : sub.author;
-      const author = stripSecret(joined) || byId.get(String(sub.student_id)) || null;
-      return { ...sub, author };
-    });
-  }, [submissionsData, peopleData]);
-
-  const storiesList = useMemo(() => {
-    const db = resolvedSubmissions.filter((s) => s.section === 'story');
-    return db.length > 0 ? db : siteData.storiesFallback;
-  }, [resolvedSubmissions]);
-
-  const photosList = useMemo(() => {
-    const db = resolvedSubmissions.filter((s) => s.section === 'photo');
-    return db.length > 0 ? db : siteData.photosFallback;
-  }, [resolvedSubmissions]);
-
-  const creativeList = useMemo(() => {
-    const db = resolvedSubmissions.filter((s) => s.section === 'creative');
-    return db.length > 0 ? db : siteData.creativeFallback;
-  }, [resolvedSubmissions]);
-
-  useEffect(() => { setTopPfpBad(false); }, [currentUser?.id, currentUser?.photo_url]);
-
-  const people = useMemo(() => sortStudents(peopleData.map(stripSecret)), [peopleData]);
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return people;
-    return people.filter((p) =>
-      [p.name, p.role, p.class, p.section, p.house, getRollNumber(p)].some((v) =>
-        String(v || '').toLowerCase().includes(q)
-      )
-    );
-  }, [people, query]);
-
-  const activeList = returnHash === 'people' && query.trim() ? filtered : people;
-  const activeProfileIndex = useMemo(() => {
-    if (!profileSlug) return -1;
-    const idx = activeList.findIndex((p) => getStudentSlug(p) === profileSlug);
-    if (idx !== -1) return idx;
-    return people.findIndex((p) => getStudentSlug(p) === profileSlug);
-  }, [profileSlug, activeList, people]);
-
-  const activeProfileList =
-    profileSlug && activeList.some((p) => getStudentSlug(p) === profileSlug) ? activeList : people;
-  const activePerson = activeProfileIndex >= 0 ? activeProfileList[activeProfileIndex] : null;
-
-  // 1. Track initial session start
-  useEffect(() => {
-    if (sessionStartedRef.current) return;
-    sessionStartedRef.current = true;
-    trackActivity('session_start', {
-      meta: {
-        ...getDeviceInfo(),
-        theme,
-        initial_hash: readHash() || 'top',
-        is_logged_in: Boolean(currentUserId),
-      },
-    });
-  }, [trackActivity, theme, currentUserId]);
-
-  // 2. Track page & vault tab views
-  useEffect(() => {
-    if (page === 'profile') return;
-    const key = `${currentUserId || 'guest'}:${page}:${hash || 'top'}`;
-    if (lastPageTrackedRef.current === key) return;
-    lastPageTrackedRef.current = key;
-
-    trackActivity('page_view', {
-      meta: {
-        page,
-        hash: hash || 'top',
-        ...(page === 'vault' ? { vault_tab: vaultTab } : {}),
-      },
-    });
-  }, [page, hash, vaultTab, currentUserId, trackActivity]);
-
-  // 3. Track profile views & dwell duration
-  const flushProfileDwell = useCallback(() => {
-    const visit = activeProfileVisitRef.current;
-    if (!visit) return;
-    activeProfileVisitRef.current = null;
-    const durationSec = Math.round((Date.now() - visit.enteredAt) / 1000);
-    if (durationSec >= 1) {
-      trackActivity('profile_dwell', {
-        targetStudentId: visit.targetId,
-        viewerOverrideId: visit.viewerId,
-        meta: {
-          target_name: visit.targetName,
-          duration_sec: Math.min(durationSec, 3600),
-          source: visit.source,
-        },
-      });
-    }
-  }, [trackActivity]);
-
-  useEffect(() => {
-    if (page !== 'profile' || !activePerson?.id) {
-      flushProfileDwell();
-      lastProfileTrackedRef.current = '';
+    const nodes = document.querySelectorAll('.sp-page .rv');
+    if (!('IntersectionObserver' in window)) {
+      nodes.forEach((el) => el.classList.add('in'));
+      setTermVisible(true);
       return undefined;
     }
-
-    const isSelf = currentUserId && String(currentUserId) === String(activePerson.id);
-    const viewKey = `${currentUserId || 'guest'}->${activePerson.id}`;
-    if (lastProfileTrackedRef.current === viewKey) return undefined;
-
-    flushProfileDwell();
-    lastProfileTrackedRef.current = viewKey;
-
-    const source = profileSourceRef.current || 'direct_link';
-    profileSourceRef.current = 'direct_link';
-
-    if (!isSelf) {
-      trackActivity('profile_view', {
-        targetStudentId: activePerson.id,
-        meta: {
-          target_name: activePerson.name,
-          target_house: activePerson.house || null,
-          target_section: activePerson.section || null,
-          source,
-        },
-      });
-
-      activeProfileVisitRef.current = {
-        targetId: activePerson.id,
-        targetName: activePerson.name,
-        viewerId: currentUserId || null,
-        enteredAt: Date.now(),
-        source,
-      };
-    }
-
-    return undefined;
-  }, [page, activePerson, currentUserId, trackActivity, flushProfileDwell]);
-
-  // Flush profile dwell time when user closes or switches browser tabs
-  useEffect(() => {
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flushProfileDwell();
-    };
-    const onPageHide = () => flushProfileDwell();
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', onPageHide);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', onPageHide);
-    };
-  }, [flushProfileDwell]);
-
-  // 4. Track People directory searches (debounced 900ms)
-  useEffect(() => {
-    if (page !== 'people') return undefined;
-    const trimmed = query.trim();
-    if (trimmed.length < 2) return undefined;
-    const timer = setTimeout(() => {
-      const key = `${currentUserId || 'guest'}:${trimmed.toLowerCase()}`;
-      if (lastSearchTrackedRef.current === key) return;
-      lastSearchTrackedRef.current = key;
-      trackActivity('search_query', {
-        meta: {
-          query: trimmed,
-          results_count: filtered.length,
-        },
-      });
-    }, 900);
-    return () => clearTimeout(timer);
-  }, [page, query, filtered.length, currentUserId, trackActivity]);
-
-  useEffect(() => {
-    if (page === 'profile' && activePerson) {
-      document.title = `${activePerson.name} · Navodaya Profile`;
-    } else if (page === 'login') {
-      document.title = `Student Login · ${m.brand}`;
-    } else if (page === 'vault') {
-      document.title = `Batch Vault · ${m.brand}`;
-    } else {
-      document.title = `${m.brand}: JNV Varanasi, Edition 2025-27`;
-    }
-    if (!document.querySelector(`link[href="${FONTS}"]`)) {
-      const l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.href = FONTS;
-      document.head.appendChild(l);
-    }
-  }, [page, activePerson, m.brand]);
-
-  const say = useCallback((msg) => {
-    setToast(msg);
-    setToastOn(true);
-  }, []);
-
-  useEffect(() => {
-    if (!toastOn) return undefined;
-    const t = setTimeout(() => setToastOn(false), 2600);
-    return () => clearTimeout(t);
-  }, [toastOn, toast]);
-
-  const handleLoginSuccess = async (candidate, enteredPassword) => {
-    let validRecord = null;
-    try {
-      const { data, error } = await supabase
-        .from('student')
-        .select('*')
-        .eq('id', candidate.id)
-        .single();
-      if (!error && data) validRecord = data;
-    } catch {}
-
-    if (!validRecord) {
-      validRecord = peopleData.find((p) => String(p.id) === String(candidate.id));
-    }
-
-    const dbPassword = String(validRecord?.password || '').trim();
-    if (!dbPassword || dbPassword !== enteredPassword) {
-      trackActivity('login_failed', {
-        targetStudentId: candidate.id,
-        meta: {
-          attempted_name: candidate.name,
-        },
-      });
-      throw new Error('Wrong password. Please enter your exact assigned keyword.');
-    }
-
-    const idStr = String(validRecord.id);
-    setCurrentUserId(idStr);
-    try { localStorage.setItem(SESSION_KEY, idStr); } catch {}
-    trackActivity('login_success', {
-      viewerOverrideId: validRecord.id,
-      meta: {
-        student_name: validRecord.name,
-        house: validRecord.house || null,
-        section: validRecord.section || null,
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((en) => {
+          if (en.isIntersecting) {
+            en.target.classList.add('in');
+            if (en.target === termRef.current) setTermVisible(true);
+            io.unobserve(en.target);
+          }
+        });
       },
-    });
-    say(`Welcome back, ${validRecord.name.split(' ')[0]}! ✨`);
-    window.location.hash = 'vault';
-  };
-
-  const handleLogout = useCallback(() => {
-    flushProfileDwell();
-    trackActivity('logout');
-    setCurrentUserId('');
-    setConfessionsData([]);
-    setUserMenuOpen(false);
-    try { localStorage.removeItem(SESSION_KEY); } catch {}
-    say('Signed out');
-    if (window.location.hash.startsWith('#vault')) {
-      window.location.hash = 'top';
-    }
-  }, [say, trackActivity, flushProfileDwell]);
-
-  const handleUpdateOwnProfile = async (updates) => {
-    if (!currentUser) return;
-    const changedKeys = Object.keys(updates).filter(
-      (k) => String(updates[k] ?? '').trim() !== String(currentUser[k] ?? '').trim()
+      { threshold: 0.12 }
     );
-    try {
-      const { error } = await supabase
-        .from('student')
-        .update({ ...updates, updated_at: new Date().toISOString() })
-        .eq('id', currentUser.id);
-      if (error) throw error;
-      setPeopleData((prev) =>
-        prev.map((row) => (String(row.id) === String(currentUser.id) ? { ...row, ...updates } : row))
-      );
-      trackActivity('profile_updated', {
-        targetStudentId: currentUser.id,
-        meta: { updated_fields: changedKeys, persisted: true },
-      });
-      say('Yearbook profile updated! ✨');
-    } catch (err) {
-      console.warn('Database update blocked by RLS, applying locally:', err);
-      setPeopleData((prev) =>
-        prev.map((row) => (String(row.id) === String(currentUser.id) ? { ...row, ...updates } : row))
-      );
-      trackActivity('profile_updated', {
-        targetStudentId: currentUser.id,
-        meta: { updated_fields: changedKeys, persisted: false },
-      });
-      say('Saved to your session view ✨');
-    }
-  };
-
-  const handleCreateSubmission = async (payload) => {
-    if (!currentUser) return;
-    const studentIdValue = Number.isFinite(Number(currentUser.id))
-      ? Number(currentUser.id)
-      : currentUser.id;
-
-    const rowToInsert = {
-      student_id: studentIdValue,
-      section: payload.section,
-      category: payload.category || null,
-      title: payload.title || null,
-      excerpt: payload.excerpt || null,
-      content: payload.content || null,
-      image_url: payload.image_url || null,
-      color_class: payload.color_class || 'c1',
-      approved: true,
-    };
-
-    const { data, error } = await supabase
-      .from('submissions')
-      .insert([rowToInsert])
-      .select('*')
-      .single();
-
-    if (error) {
-      console.error('Supabase insert error:', error);
-      say(`Could not save: ${error.message}`);
-      throw error;
-    }
-
-    if (data) {
-      setSubmissionsData((prev) => [data, ...prev]);
-      trackActivity('submission_published', {
-        targetStudentId: currentUser.id,
-        meta: {
-          submission_id: data.id,
-          section: data.section,
-          category: data.category,
-          title: data.title || data.excerpt,
-        },
-      });
-      say('Published permanently to The Chronicle! ✨');
-    }
-  };
-
-  const handleCreateConfession = async ({ title, message }) => {
-    if (!currentUser) return;
-    const studentIdValue = Number.isFinite(Number(currentUser.id))
-      ? Number(currentUser.id)
-      : currentUser.id;
-
-    const rowToInsert = {
-      student_id: studentIdValue,
-      title: title || null,
-      message,
-    };
-
-    const { data, error } = await supabase
-      .from('confessions')
-      .insert([rowToInsert])
-      .select('id, title, message, created_at')
-      .single();
-
-    if (error) {
-      console.error('Supabase confession insert error:', error);
-      say(`Could not post confession: ${error.message}`);
-      throw error;
-    }
-
-    if (data) {
-      setConfessionsData((prev) => [data, ...prev]);
-      trackActivity('confession_posted', {
-        meta: { confession_id: data.id, has_title: Boolean(data.title) },
-      });
-      say('Anonymous confession posted! 🤫');
-    }
-  };
-
-  const handleCreateNickname = async (targetStudentId, rawNickname) => {
-    if (!currentUser) {
-      throw new Error('Please log in first.');
-    }
-    const cleanNick = String(rawNickname || '').trim();
-    if (!cleanNick) return;
-
-    const duplicate = nicknamesData.some(
-      (n) =>
-        String(n.target_student_id) === String(targetStudentId) &&
-        String(n.nickname || '').trim().toLowerCase() === cleanNick.toLowerCase()
-    );
-    if (duplicate) {
-      throw new Error('That nickname is already on their wall!');
-    }
-
-    const rowToInsert = {
-      target_student_id: String(targetStudentId),
-      author_student_id: String(currentUser.id),
-      nickname: cleanNick,
-    };
-
-    const { error } = await supabase.from('nicknames').insert([rowToInsert]);
-
-    if (error) {
-      console.error('Supabase nickname insert error:', error);
-      throw new Error(error.message || 'Could not save nickname.');
-    }
-
-    // Optimistically show immediately, then sync from Supabase
-    setNicknamesData((prev) => [
-      ...prev,
-      {
-        id: `temp-${Date.now()}`,
-        target_student_id: String(targetStudentId),
-        ...(isAdmin ? { author_student_id: String(currentUser.id) } : {}),
-        nickname: cleanNick,
-        created_at: new Date().toISOString(),
-      },
-    ]);
-    await loadNicknames();
-
-    trackActivity('nickname_added', {
-      targetStudentId,
-      meta: { nickname: cleanNick },
-    });
-    say('Nickname added anonymously! 🏷️');
-  };
-
-  const handleDeleteNickname = async (nicknameId) => {
-    if (!isAdmin) return;
-    const { error } = await supabase.from('nicknames').delete().eq('id', nicknameId);
-    if (error) {
-      say(`Could not delete nickname: ${error.message}`);
-      return;
-    }
-    setNicknamesData((prev) => prev.filter((n) => String(n.id) !== String(nicknameId)));
-    say('Nickname removed');
-  };
-
-  const openProfile = useCallback((person, fromSection) => {
-    setUserMenuOpen(false);
-    setReaderItem(null);
-    setReturnHash(fromSection);
-    profileSourceRef.current = fromSection || 'card';
-    window.location.hash = `profile/${encodeURIComponent(getStudentSlug(person))}`;
-  }, []);
-
-  const closeProfile = useCallback(() => {
-    flushProfileDwell();
-    window.location.hash = returnHash || 'top';
-  }, [returnHash, flushProfileDwell]);
-
-  const stepProfile = useCallback(
-    (dir) => {
-      if (!activeProfileList.length || activeProfileIndex < 0) return;
-      const nextIdx = (activeProfileIndex + dir + activeProfileList.length) % activeProfileList.length;
-      const nextPerson = activeProfileList[nextIdx];
-      profileSourceRef.current = dir > 0 ? 'step_next' : 'step_prev';
-      window.location.hash = `profile/${encodeURIComponent(getStudentSlug(nextPerson))}`;
-    },
-    [activeProfileList, activeProfileIndex]
-  );
-
-  useEffect(() => {
-    const el = wallRef.current;
-    if (!el) return undefined;
-    if (!('IntersectionObserver' in window)) { el.classList.add('in'); return undefined; }
-    const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { el.classList.add('in'); io.disconnect(); } }, { threshold: 0.3 });
-    io.observe(el);
+    nodes.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [page]);
+  }, [studentKey, studentWorks.length, studentNicknames.length]);
 
-  const toggleTheme = useCallback(() => {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    trackActivity('theme_toggle', { meta: { theme: next } });
-  }, [theme, trackActivity]);
+  const dreamText = clean(person.future_goal) || 'Making my mark in the world';
+  useEffect(() => {
+    if (!termVisible) return undefined;
+    let idx = 0;
+    let timer = 0;
+    const step = () => {
+      if (idx <= dreamText.length) {
+        setTypedDream(dreamText.slice(0, idx++));
+        timer = window.setTimeout(step, 70);
+      }
+    };
+    step();
+    return () => clearTimeout(timer);
+  }, [termVisible, dreamText]);
 
-  const openStory = (story) => (e) => {
-    e.preventDefault();
-    if (!currentUser) {
-      trackActivity('locked_content_attempt', {
-        targetStudentId: story.student_id || null,
-        meta: { type: 'story', item_id: story.id, title: story.title },
+  // YouTube IFrame setup for ANY student who has a yt_link
+  useEffect(() => {
+    if (!ytVideoId) return undefined;
+
+    const initPlayer = () => {
+      const mountEl = document.getElementById('sp-yt-player');
+      if (!window.YT || !window.YT.Player || !mountEl) return;
+
+      ytPlayerRef.current = new window.YT.Player('sp-yt-player', {
+        videoId: ytVideoId,
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          modestbranding: 1,
+          rel: 0,
+          playsinline: 1,
+          start: startSec,
+        },
+        events: {
+          onReady: () => {
+            ytReadyRef.current = true;
+            const d = ytPlayerRef.current.getDuration();
+            if (d > 0) setSongDur(d);
+            if (pendingPlayRef.current) {
+              pendingPlayRef.current = false;
+              startedOnceRef.current = true;
+              ytPlayerRef.current.seekTo(startSec, true);
+              ytPlayerRef.current.playVideo();
+            }
+          },
+          onStateChange: (e) => {
+            if (e.data === window.YT.PlayerState.PLAYING) {
+              setIsPlaying(true);
+              setSongStatus(`Playing • ${songLabel}`);
+            } else if (e.data === window.YT.PlayerState.PAUSED) {
+              setIsPlaying(false);
+              setSongStatus(`Paused • ${songLabel}`);
+            } else if (e.data === window.YT.PlayerState.BUFFERING) {
+              setSongStatus(`Loading… • ${songLabel}`);
+            } else if (e.data === window.YT.PlayerState.ENDED) {
+              setIsPlaying(false);
+              setSongPos(startSec);
+              setSongStatus(`Paused • ${songLabel}`);
+            }
+          },
+          onError: () => {
+            setIsPlaying(false);
+            setSongStatus('Stream blocked on embed');
+          },
+        },
       });
-      say('Log in with your batch password to read full stories 🔒');
+    };
+
+    if (window.YT && window.YT.Player) {
+      initPlayer();
+    } else {
+      window.onYouTubeIframeAPIReady = initPlayer;
+      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+    }
+
+    return () => {
+      try {
+        ytPlayerRef.current?.destroy?.();
+      } catch {}
+      ytPlayerRef.current = null;
+      ytReadyRef.current = false;
+    };
+  }, [ytVideoId, startSec, songLabel]);
+
+  useEffect(() => {
+    if (!isPlaying) return undefined;
+    const id = window.setInterval(() => {
+      if (ytVideoId && ytReadyRef.current && ytPlayerRef.current?.getCurrentTime) {
+        setSongPos(ytPlayerRef.current.getCurrentTime());
+        const d = ytPlayerRef.current.getDuration();
+        if (d > 0) setSongDur(d);
+      } else {
+        setSongPos((prev) => (prev + 0.25 >= songDur ? 0 : prev + 0.25));
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [isPlaying, ytVideoId, songDur]);
+
+  const handleTogglePlay = () => {
+    if (ytVideoId) {
+      if (!ytReadyRef.current || !ytPlayerRef.current) {
+        pendingPlayRef.current = !pendingPlayRef.current;
+        setSongStatus(pendingPlayRef.current ? `Loading… • ${songLabel}` : `Paused • ${songLabel}`);
+        return;
+      }
+      const st = ytPlayerRef.current.getPlayerState();
+      if (st === window.YT.PlayerState.PLAYING) {
+        ytPlayerRef.current.pauseVideo();
+      } else {
+        if (!startedOnceRef.current) {
+          startedOnceRef.current = true;
+          ytPlayerRef.current.seekTo(startSec, true);
+        }
+        ytPlayerRef.current.playVideo();
+      }
       return;
     }
-    trackActivity('story_read', {
-      targetStudentId: story.student_id || null,
-      meta: { item_id: story.id, title: story.title, category: story.category },
+
+    setIsPlaying((prev) => {
+      const next = !prev;
+      setSongStatus(`${next ? 'Playing' : 'Paused'} • ${songLabel}`);
+      return next;
     });
-    setReaderItem({ type: 'story', ...story });
   };
 
-  const openPhoto = (photo) => (e) => {
-    e.preventDefault();
-    if (!currentUser) {
-      trackActivity('locked_content_attempt', {
-        targetStudentId: photo.student_id || null,
-        meta: { type: 'photo', item_id: photo.id, caption: photo.excerpt || photo.title },
-      });
-      say('Log in with your batch password to view full gallery photos 🔒');
-      return;
+  const handleTrackSeek = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    const target = ratio * songDur;
+    setSongPos(target);
+    if (ytVideoId && ytReadyRef.current && ytPlayerRef.current) {
+      startedOnceRef.current = true;
+      ytPlayerRef.current.seekTo(target, true);
+      ytPlayerRef.current.playVideo();
+    } else {
+      setIsPlaying(true);
+      setSongStatus(`Playing • ${songLabel}`);
     }
-    trackActivity('photo_view', {
-      targetStudentId: photo.student_id || null,
-      meta: { item_id: photo.id, caption: photo.excerpt || photo.title },
-    });
-    setReaderItem({ type: 'photo', ...photo });
   };
 
-  // Full-screen Cosmic Student Profile Page
-  if (page === 'profile' && activePerson) {
-    return (
-      <StudentProfile
-        person={activePerson}
-        index={activeProfileIndex}
-        total={activeProfileList.length}
-        theme={theme}
-        currentUser={currentUser}
-        isAdmin={isAdmin}
-        nicknames={resolvedNicknames}
-        submissions={resolvedSubmissions}
-        onAddNickname={handleCreateNickname}
-        onDeleteNickname={handleDeleteNickname}
-        onTrackActivity={trackActivity}
-        onToggleTheme={toggleTheme}
-        onOpenMyProfile={() => currentUser && openProfile(currentUser, 'my_profile_menu')}
-        onOpenVault={(tabName) => {
-          window.location.hash = tabName ? `vault/${tabName}` : 'vault';
-        }}
-        onOpenPeople={() => {
-          window.location.hash = 'people';
-        }}
-        onOpenLogin={() => {
-          window.location.hash = 'login';
-        }}
-        onLogout={handleLogout}
-        onBack={closeProfile}
-        onStep={stepProfile}
-      />
-    );
-  }
+  const handleAvatarTap = () => {
+    const av = avatarRef.current;
+    if (av) {
+      for (let i = 0; i < 12; i++) {
+        const s = document.createElement('span');
+        s.className = 'sp-spark';
+        s.textContent = ['✨', '🤍', '💙'][i % 3];
+        av.appendChild(s);
+        const a = (i / 12) * 6.283;
+        const d = 70 + Math.random() * 50;
+        s.animate(
+          [
+            { transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 },
+            {
+              transform: `translate(calc(-50% + ${Math.cos(a) * d}px),calc(-50% + ${Math.sin(a) * d}px)) scale(1.2)`,
+              opacity: 0,
+            },
+          ],
+          { duration: 900, easing: 'ease-out' }
+        ).onfinish = () => s.remove();
+      }
+    }
+    if (photoUrl && !imgFailed) {
+      setPfpOpen(true);
+    }
+  };
 
-  const [feature, ...minis] = storiesList;
-  const navLink = ([label, href, pg]) => (
-    <a key={label} href={href} className={pg && pg === page ? 'on' : ''}>{label}</a>
-  );
-  const topPfpUrl = currentUser && !topPfpBad ? getPhotoUrl(currentUser) : null;
-  const currentUserRoll = currentUser ? getRollNumber(currentUser) : null;
+  const handleVibeClick = (e, key, emoji) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const cx0 = rect.left + rect.width / 2;
+    const cy0 = rect.top + rect.height / 2;
+    const pool = [emoji, '✨', '⭐', '✦', emoji];
+
+    for (let i = 0; i < 16; i++) {
+      const p = document.createElement('span');
+      p.className = 'sp-particle';
+      p.textContent = pool[i % pool.length];
+      p.style.left = `${cx0}px`;
+      p.style.top = `${cy0}px`;
+      document.body.appendChild(p);
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const dist = 90 + Math.random() * 150;
+      const dx = Math.cos(angle) * dist + (Math.random() - 0.5) * 60;
+      const dy = Math.sin(angle) * dist - 30;
+      const rot = (Math.random() - 0.5) * 80;
+      p.animate(
+        [
+          { transform: 'translate(-50%,-50%) scale(.4) rotate(0deg)', opacity: 1 },
+          {
+            transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(1.25) rotate(${rot}deg)`,
+            opacity: 0,
+          },
+        ],
+        { duration: 950 + Math.random() * 450, easing: 'cubic-bezier(.16,.84,.44,1)' }
+      ).onfinish = () => p.remove();
+    }
+
+    setPoppedKey(key);
+    window.setTimeout(() => setPoppedKey(null), 260);
+    setVibes((prev) => {
+      const next = { ...prev, [key]: (prev[key] || 0) + 1 };
+      try {
+        localStorage.setItem(`jnv-vibes-${studentKey}`, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleSelectComposerMode = (mode) => {
+    setComposerFeedback(null);
+    flushSync(() => {
+      setComposerMode(mode);
+    });
+    if (mode === 'note') {
+      noteInputRef.current?.focus();
+    } else if (mode === 'nickname') {
+      nickInputRef.current?.focus();
+    }
+  };
+
+  const handleNicknameSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = nicknameInput.trim();
+    if (!currentUser || !trimmed || savingNickname) return;
+
+    setSavingNickname(true);
+    setComposerFeedback(null);
+    try {
+      await onAddNickname?.(person.id, trimmed);
+      setNicknameInput('');
+      setComposerFeedback({ type: 'ok', text: 'Nickname added anonymously! 🏷️' });
+    } catch (err) {
+      setComposerFeedback({
+        type: 'err',
+        text: err?.message || 'Could not add nickname.',
+      });
+    } finally {
+      setSavingNickname(false);
+    }
+  };
+
+  const handleAddNote = (e) => {
+    e.preventDefault();
+    if (!currentUser || !noteText.trim()) return;
+    const entry = {
+      id: Date.now(),
+      authorId: currentUser.id,
+      author: currentUser.name,
+      emoji: currentUser.qt_emoji || '✨',
+      text: noteText.trim(),
+    };
+    const updated = [entry, ...wallNotes];
+    setWallNotes(updated);
+    setNoteText('');
+    setComposerFeedback({ type: 'ok', text: 'Note posted to wall! ✨' });
+    try {
+      localStorage.setItem(`jnv-wall-notes-${studentKey}`, JSON.stringify(updated));
+    } catch {}
+  };
+
+  const handleDeleteNote = (noteId) => {
+    const updated = wallNotes.filter((n) => n.id !== noteId);
+    setWallNotes(updated);
+    try {
+      localStorage.setItem(`jnv-wall-notes-${studentKey}`, JSON.stringify(updated));
+    } catch {}
+  };
+
+  const fullName = clean(person.name) || 'Navodayan';
+  const firstName = fullName.split(/\s+/)[0];
+  const photoUrl = getPhotoUrl(person);
+  const cls = clean(person.class);
+  const section = clean(person.section);
+  const roll = getRoll(person);
+  const house = clean(person.house);
+  const insta = parseInstagram(person.instagram);
+
+  // "pfp emoji" revolves around PFP, qt_emoji sits above favourite quote
+  const pfpOrbitEmoji = clean(person['pfp emoji']) || '🌕';
+  const quoteEmoji = clean(person.qt_emoji) || '🌸';
+
+  const bioLines = clean(person.bio)
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const achievements = splitAchievements(person.achievements);
+  const subjects = splitItems(person.favourite_subject, true);
+  const futureGoal = clean(person.future_goal);
+  const hobbies = splitItems(person.hobbies);
+  const interests = splitItems(person.interests);
+
+  const favBook = clean(person.favourite_book);
+  const favMovie = clean(person.favourite_movie);
+  const favSong = clean(person.favourite_song);
+  const favQuote = clean(person.favourite_quote).replace(/^[“"]|[”"]$/g, '');
+  const hiddenTalent = clean(person.hidden_talent);
+
+  const navMeans = clean(person.navodaya_means);
+  const jnvMemory = clean(person.favourite_jnv_memory);
+  const memoryChips =
+    jnvMemory && jnvMemory.includes(',') && jnvMemory.length < 95 ? splitItems(jnvMemory) : [];
+  const willMiss = clean(person.what_i_will_miss);
+  const favTeacher = clean(person.favourite_teacher);
+  const favTeacherReason = clean(person.favourite_teacher_reason);
+  const jnvChanged = clean(person.how_jnv_changed_me);
+
+  const extraTitle = clean(person.anything_else);
+  const extraBrief = clean(person.anything_else_brief);
+
+  const hasAcademics = achievements.length > 0 || subjects.length > 0 || Boolean(futureGoal);
+  const hasInterests = hobbies.length > 0 || interests.length > 0;
+  const hasFavTiles = Boolean(favBook || favMovie || favSong);
+  const hasSongSection = Boolean(favSong || ytVideoId);
+  const hasFavourites = hasFavTiles || hasSongSection || Boolean(favQuote || hiddenTalent);
+  const hasDiaries = Boolean(navMeans || jnvMemory || willMiss || favTeacher || jnvChanged);
+
+  let secCounter = 0;
+  const nextSecNum = () => String(++secCounter).padStart(2, '0');
+
+  const kicker = ['JNV', cls ? `Class ${cls}` : '', house ? `${house} House` : section]
+    .filter(Boolean)
+    .join(' · ');
+
+  const fallbackYtUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${songLabel} song`)}`;
+  const directYtUrl = clean(person.yt_link) || fallbackYtUrl;
+  const topUserPfp = currentUser && !topPfpBad ? getPhotoUrl(currentUser) : null;
 
   return (
-    <div id="top" className="app">
-      <header className="bar">
-        <div className="wrap">
-          <a className="brand" href="#top">{m.brand}</a>
-          <nav aria-label="Main">
-            {links.slice(1).map(navLink)}
-            <a href={currentUser ? '#vault' : '#login'} className={page === 'vault' ? 'on' : ''}>
-              {currentUser ? 'Vault ✨' : 'Vault 🔒'}
-            </a>
-          </nav>
+    <div className="sp-page" data-sp-theme={theme}>
+      <i className="sp-pg" style={{ width: `${progress}%` }} />
 
-          {/* Theme Button on Left, PFP / Login on Right */}
-          <div className="bar-actions">
+      {/* Top Navigation Bar: Back | Switcher | Theme Toggle + PFP on Right */}
+      <div className="sp-top-bar">
+        <button type="button" className="sp-pill-btn" onClick={onBack} aria-label="Back to magazine">
+          ← Back
+        </button>
+
+        {total > 1 && (
+          <div className="sp-switcher">
             <button
               type="button"
-              className="theme"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="sp-step-btn"
+              onClick={() => onStep(-1)}
+              aria-label="Previous student"
             >
-              <span>{theme === 'dark' ? '☀' : '☾'}</span>
+              ‹
             </button>
+            <span>
+              {index + 1} / {total}
+            </span>
+            <button
+              type="button"
+              className="sp-step-btn"
+              onClick={() => onStep(1)}
+              aria-label="Next student"
+            >
+              ›
+            </button>
+          </div>
+        )}
 
-            {currentUser ? (
-              <div className="user-menu-wrap" ref={userMenuRef}>
-                <button
-                  type="button"
-                  className={`pfp-btn ${userMenuOpen ? 'open' : ''}`}
-                  onClick={() => setUserMenuOpen((o) => !o)}
-                  aria-expanded={userMenuOpen}
-                  aria-haspopup="menu"
-                  aria-label={`${currentUser.name} account menu`}
-                  title={currentUser.name}
-                >
-                  {topPfpUrl ? (
-                    <img
-                      src={topPfpUrl}
-                      alt={currentUser.name}
-                      onError={() => setTopPfpBad(true)}
-                    />
-                  ) : (
-                    <span>{currentUser.name.charAt(0).toUpperCase()}</span>
-                  )}
-                  <i className="pfp-dot" aria-hidden="true" />
-                </button>
+        <div className="sp-right-actions">
+          <button
+            type="button"
+            className="sp-tg"
+            onClick={onToggleTheme}
+            aria-label="Switch day and night theme"
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <span>{theme === 'dark' ? '☀️' : '🌙'}</span>
+          </button>
 
-                {userMenuOpen && (
-                  <div className="user-dropdown" role="menu">
-                    <div className="ud-head">
-                      <div className="ud-av">
-                        {topPfpUrl ? (
-                          <img src={topPfpUrl} alt="" />
-                        ) : (
-                          <span>{currentUser.name.charAt(0).toUpperCase()}</span>
-                        )}
-                      </div>
-                      <div className="ud-info">
-                        <strong>{currentUser.name}</strong>
-                        <div className="ud-badges">
-                          {currentUser.house && (
-                            <span className={`ud-pill ${getHouseClass(currentUser.house)}`}>
-                              {currentUser.house}
-                            </span>
-                          )}
-                          <span className="ud-pill">
-                            XII {currentUser.section || ''}{currentUserRoll ? ` · #${currentUserRoll}` : ''}
-                          </span>
-                        </div>
-                      </div>
+          {currentUser ? (
+            <div className="sp-user-wrap" ref={userMenuRef}>
+              <button
+                type="button"
+                className={`sp-pfp-btn ${userMenuOpen ? 'open' : ''}`}
+                onClick={() => setUserMenuOpen((o) => !o)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                aria-label={`${currentUser.name} account menu`}
+                title={currentUser.name}
+              >
+                {topUserPfp ? (
+                  <img
+                    src={topUserPfp}
+                    alt={currentUser.name}
+                    onError={() => setTopPfpBad(true)}
+                  />
+                ) : (
+                  <span>{currentUser.name.charAt(0).toUpperCase()}</span>
+                )}
+                <i className="sp-pfp-dot" aria-hidden="true" />
+              </button>
+
+              {userMenuOpen && (
+                <div className="sp-dropdown" role="menu">
+                  <div className="sp-dd-head">
+                    <div className="sp-dd-av">
+                      {topUserPfp ? (
+                        <img src={topUserPfp} alt="" />
+                      ) : (
+                        <span>{currentUser.name.charAt(0).toUpperCase()}</span>
+                      )}
                     </div>
-
-                    <div className="ud-list">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="ud-item"
-                        onClick={() => openProfile(currentUser, 'my_profile_menu')}
-                      >
-                        <span className="ud-ico">✨</span>
-                        <span className="ud-txt">
-                          <b>My Cosmic Profile</b>
-                          <small>View your full yearbook page</small>
-                        </span>
-                        <span className="ud-arr">›</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="ud-item"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          window.location.hash = 'vault/submit';
-                        }}
-                      >
-                        <span className="ud-ico">🎨</span>
-                        <span className="ud-txt">
-                          <b>Post Story / Art</b>
-                          <small>Publish under your profile</small>
-                        </span>
-                        <span className="ud-arr">›</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="ud-item"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          window.location.hash = 'vault/edit';
-                        }}
-                      >
-                        <span className="ud-ico">✍️</span>
-                        <span className="ud-txt">
-                          <b>Edit My Card</b>
-                          <small>Bio, quote, song &amp; confession</small>
-                        </span>
-                        <span className="ud-arr">›</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="ud-item"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          window.location.hash = 'vault';
-                        }}
-                      >
-                        <span className="ud-ico">🔐</span>
-                        <span className="ud-txt">
-                          <b>Batch Vault</b>
-                          <small>Confessions, Wrapped &amp; feed</small>
-                        </span>
-                        <span className="ud-arr">›</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="ud-item"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          window.location.hash = 'people';
-                        }}
-                      >
-                        <span className="ud-ico">🎓</span>
-                        <span className="ud-txt">
-                          <b>All Classmates</b>
-                          <small>Browse all {people.length} batchmates</small>
-                        </span>
-                        <span className="ud-arr">›</span>
-                      </button>
-                    </div>
-
-                    <div className="ud-foot">
-                      <button type="button" role="menuitem" className="ud-item ud-out" onClick={handleLogout}>
-                        <span className="ud-ico">🚪</span>
-                        <span className="ud-txt">
-                          <b>Log Out</b>
-                          <small>Sign out of {currentUser.name.split(' ')[0]}</small>
-                        </span>
-                      </button>
+                    <div className="sp-dd-info">
+                      <strong>{currentUser.name}</strong>
+                      <small>
+                        {[
+                          currentUser.house ? `${currentUser.house} House` : '',
+                          currentUser.section ? `XII ${currentUser.section}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
                     </div>
                   </div>
-                )}
-              </div>
-            ) : (
-              <a
-                href="#login"
-                className={`login-btn ${page === 'login' ? 'on' : ''}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.location.hash = 'login';
-                }}
-              >
-                Login
-              </a>
-            )}
-          </div>
-        </div>
-      </header>
 
-      {page === 'login' ? (
-        <LoginPage
-          students={peopleData}
-          loading={loading}
-          onLoginSuccess={handleLoginSuccess}
-          onBack={() => { window.location.hash = 'top'; }}
-        />
-      ) : page === 'vault' ? (
-        currentUser ? (
-          <ExclusiveVault
-            currentUser={currentUser}
-            students={people}
-            submissions={resolvedSubmissions}
-            confessions={confessionsData}
-            activityLogs={activityLogs}
-            initialTab={vaultTab}
-            onOpenProfile={(student) => openProfile(student, 'vault')}
-            onUpdateProfile={handleUpdateOwnProfile}
-            onCreateSubmission={handleCreateSubmission}
-            onCreateConfession={handleCreateConfession}
-            onLogout={handleLogout}
-            onBack={() => { window.location.hash = 'top'; }}
-          />
-        ) : (
-          <LoginPage
-            students={peopleData}
-            loading={loading}
-            onLoginSuccess={handleLoginSuccess}
-            onBack={() => { window.location.hash = 'top'; }}
-          />
-        )
-      ) : page === 'people' ? (
-        <main className="wrap page">
-          <a href="#top" className="btn small">← Back to magazine</a>
-          <p className="note">{loading ? 'the whole batch' : `${people.length} faces, A to Z`}</p>
-          <h2>People</h2>
-          <p className="sub">Everyone who made these years. Tap any picture to open their full profile.</p>
-          <input
-            type="search"
-            className="search-bar"
-            placeholder="Search by name, roll number, house or class…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search students"
-          />
-          {loading ? (
-            <div className="people"><Skeletons n={6} /></div>
-          ) : filtered.length === 0 ? (
-            <p className="sub">No one by that name yet. Try a first name or a roll number.</p>
+                  <div className="sp-dd-list">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenMyProfile?.();
+                      }}
+                    >
+                      <span className="sp-dd-ico">✨</span>
+                      <span className="sp-dd-txt">
+                        <b>My Cosmic Profile</b>
+                        <small>Open your yearbook page</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenVault?.('submit');
+                      }}
+                    >
+                      <span className="sp-dd-ico">🎨</span>
+                      <span className="sp-dd-txt">
+                        <b>Post Story / Art</b>
+                        <small>Publish under your profile</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenVault?.('edit');
+                      }}
+                    >
+                      <span className="sp-dd-ico">✍️</span>
+                      <span className="sp-dd-txt">
+                        <b>Edit My Card</b>
+                        <small>Bio, quote, song &amp; confession</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenVault?.('confessions');
+                      }}
+                    >
+                      <span className="sp-dd-ico">🔐</span>
+                      <span className="sp-dd-txt">
+                        <b>Batch Vault</b>
+                        <small>Confessions, Wrapped &amp; feed</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenPeople?.();
+                      }}
+                    >
+                      <span className="sp-dd-ico">🎓</span>
+                      <span className="sp-dd-txt">
+                        <b>All Classmates</b>
+                        <small>Browse the whole batch</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+                  </div>
+
+                  <div className="sp-dd-foot">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item sp-dd-out"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onLogout?.();
+                      }}
+                    >
+                      <span className="sp-dd-ico">🚪</span>
+                      <span className="sp-dd-txt">
+                        <b>Log Out</b>
+                        <small>Sign out of {currentUser.name.split(' ')[0]}</small>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
-            <div className="people">
-              {filtered.map((p, i) => (
-                <StudentCard
-                  key={p.id || `${p.name}-${i}`}
-                  person={p}
-                  index={i}
-                  onSelect={(student) => openProfile(student, 'people')}
-                />
+            <button type="button" className="sp-pill-btn sp-login-pill" onClick={onOpenLogin}>
+              Login
+            </button>
+          )}
+        </div>
+      </div>
+
+      <canvas ref={canvasRef} className="sp-sky" />
+      <div className="sp-orb sp-o1" />
+      <div className="sp-orb sp-o2" />
+
+      <main className="sp-main">
+        {/* Hero */}
+        <header className="sp-hero">
+          <div
+            ref={avatarRef}
+            className="sp-av"
+            role="button"
+            tabIndex={0}
+            title={photoUrl && !imgFailed ? 'Tap to view photo ✨' : 'Tap for sparkles ✨'}
+            aria-label={`Tap to interact with ${fullName}'s avatar`}
+            onClick={handleAvatarTap}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleAvatarTap();
+              }
+            }}
+          >
+            {/* Revolving pfp emoji around the avatar */}
+            <div className="sp-orbit" aria-hidden="true">
+              <span className="sp-orbit-em">{pfpOrbitEmoji}</span>
+            </div>
+            <div className="sp-ring" />
+            <div className="sp-face">
+              <span>{getInitials(fullName)}</span>
+              {photoUrl && !imgFailed && (
+                <img src={photoUrl} alt={fullName} onError={() => setImgFailed(true)} />
+              )}
+            </div>
+            <div className="sp-hb">🤍</div>
+          </div>
+
+          <p className="sp-kick">{kicker}</p>
+          <h1>{fullName}</h1>
+
+          {insta && (
+            <a className="sp-ig" href={insta.url} target="_blank" rel="noopener noreferrer">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r=".7" fill="currentColor" />
+              </svg>
+              {insta.handle}
+            </a>
+          )}
+
+          <p className="sp-cue">scroll ↓</p>
+        </header>
+
+        {/* 01: Intro & Academic Identity Grid */}
+        <section className="rv">
+          <h2>
+            <b>{nextSecNum()}</b>Hello, I’m {firstName}
+          </h2>
+
+          {bioLines.length > 0 && (
+            <div className="sp-card sp-bio">
+              <p className="sp-hand">{bioLines[0]}</p>
+              {bioLines.slice(1).map((line, idx) => (
+                <React.Fragment key={idx}>
+                  <p className="sp-sep">✦</p>
+                  <p className="sp-serif">{line}</p>
+                </React.Fragment>
               ))}
             </div>
           )}
-        </main>
-      ) : (
-        <main>
-          <section className="hero">
-            <div className="cover ph c1">
-              {m.cover && <img src={sized(m.cover, 1400)} alt="" onError={hide} />}
-              <span className="sticker">{m.sticker}</span>
-              <div className="in">
-                <p className="note">{m.note}</p>
-                <h1>
-                  {m.headline.map((line, i) => (
-                    <React.Fragment key={line}>{line}{i < m.headline.length - 1 && <br />}</React.Fragment>
-                  ))}
-                </h1>
-              </div>
+
+          <div className="sp-grid">
+            <div className="sp-card sp-tile">
+              <em>🎓</em>
+              <small>Class</small>
+              <strong>{cls || '12'}</strong>
             </div>
-            <div className="wrap">
-              <p className="lede">{m.lede}</p>
-              <div className="cta">
-                <a className="btn solid" href="#people">Meet the batch</a>
-                {currentUser ? (
-                  <a className="btn" href="#vault">Open Batch Vault ✨</a>
-                ) : (
-                  <a className="btn" href="#login">Student Login 🔒</a>
+            <div className="sp-card sp-tile">
+              <em>∑</em>
+              <small>Section</small>
+              <strong>{section || '—'}</strong>
+            </div>
+            <div className="sp-card sp-tile">
+              <em>🔖</em>
+              <small>Roll No.</small>
+              <strong>{roll || '—'}</strong>
+            </div>
+            <div className="sp-card sp-tile">
+              <em>🏔️</em>
+              <small>House</small>
+              <strong>{house || 'JNV'}</strong>
+            </div>
+          </div>
+        </section>
+
+        {/* 02: Academics & Dreams */}
+        {hasAcademics && (
+          <section className="rv">
+            <h2>
+              <b>{nextSecNum()}</b>Academics &amp; Dreams
+            </h2>
+
+            {(achievements.length > 0 || subjects.length > 0) && (
+              <div className="sp-card">
+                {achievements.length > 0 && (
+                  <>
+                    <span className="sp-lb">Achievements</span>
+                    <div className="sp-chips">
+                      {achievements.map((a, i) => (
+                        <span className="sp-chip sp-gold" key={i}>
+                          🏆 {a}
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {subjects.length > 0 && (
+                  <>
+                    <span
+                      className="sp-lb"
+                      style={achievements.length > 0 ? { marginTop: 16 } : undefined}
+                    >
+                      Favourite subjects
+                    </span>
+                    <div className="sp-chips">
+                      {subjects.map((s, i) => (
+                        <span className="sp-chip" key={i}>
+                          📚 {s}
+                        </span>
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
+            )}
 
-              {currentUser ? (
-                <div className="vip-banner unlocked">
-                  <div>
-                    <span className="vip-tag">✨ Members Mode Unlocked</span>
-                    <strong>Welcome back, {currentUser.name}!</strong>
-                    <p>Full stories, high-res gallery, secret confessions &amp; publishing are unlocked.</p>
-                  </div>
-                  <a className="btn solid small" href="#vault">Enter Vault →</a>
+            {futureGoal && (
+              <div className="sp-cosmic-card sp-goal-card">
+                <svg className="sp-goal-bg" viewBox="0 0 140 120" fill="none" aria-hidden="true">
+                  <circle
+                    cx="105"
+                    cy="42"
+                    r="24"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                    opacity=".35"
+                  />
+                  <circle cx="105" cy="42" r="4.5" fill="currentColor" opacity=".35" />
+                  <circle cx="76" cy="70" r="2.5" fill="currentColor" opacity=".3" />
+                  <circle cx="44" cy="102" r="3.5" fill="currentColor" opacity=".3" />
+                  <line
+                    x1="44"
+                    y1="102"
+                    x2="105"
+                    y2="42"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    opacity=".28"
+                  />
+                </svg>
+                <div className="sp-goal-top">
+                  <span className="sp-goal-pill">
+                    <i />
+                    FUTURE GOAL
+                  </span>
+                  <span className="sp-goal-code">&lt;dream.build /&gt;</span>
                 </div>
-              ) : (
-                <div className="vip-banner locked">
-                  <div>
-                    <span className="vip-tag">🔒 Batch 2025-27 Exclusive</span>
-                    <strong>Are you in Class 12?</strong>
-                    <p>Log in with your assigned keyword to unlock secret confessions, batch wrapped stats &amp; publishing.</p>
+                <h3 className="sp-goal-title">{futureGoal}</h3>
+                <p className="sp-goal-desc">
+                  Turning Navodaya grit, curiosity, and ambition into reality.
+                </p>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Code Terminal Card */}
+        {(futureGoal || subjects.length > 0) && (
+          <div className="sp-term rv" ref={termRef}>
+            <div className="sp-bar">
+              <i style={{ background: '#ff5f57' }} />
+              <i style={{ background: '#febc2e' }} />
+              <i style={{ background: '#28c840' }} />
+            </div>
+            <pre>
+              <span className="k">const</span>{' '}
+              {firstName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'student'} = {'{\n'}
+              {'  '}dream:{' '}
+              <span className="s">
+                "{typedDream}
+                <span className="sp-cur" />"
+              </span>
+              ,{'\n'}
+              {subjects.length > 0 && (
+                <>
+                  {'  '}subjects: [
+                  {subjects.map((s, i) => (
+                    <React.Fragment key={i}>
+                      <span className="s">"{s}"</span>
+                      {i < subjects.length - 1 ? ', ' : ''}
+                    </React.Fragment>
+                  ))}
+                  ],{'\n'}
+                </>
+              )}
+              {'  '}batch: <span className="s">"JNV Varanasi 2025–26 ✨"</span>
+              {'\n'}
+              {'}'};
+            </pre>
+          </div>
+        )}
+
+        {/* 03: Interests */}
+        {hasInterests && (
+          <section className="rv">
+            <h2>
+              <b>{nextSecNum()}</b>Interests
+            </h2>
+            <div className="sp-card">
+              {hobbies.length > 0 && (
+                <>
+                  <span className="sp-lb">Hobbies</span>
+                  <div className="sp-chips">
+                    {hobbies.map((h, i) => (
+                      <span className="sp-chip" key={i}>
+                        ✨ {h}
+                      </span>
+                    ))}
                   </div>
-                  <a className="btn small" href="#login">Login →</a>
+                </>
+              )}
+              {interests.length > 0 && (
+                <>
+                  <span
+                    className="sp-lb"
+                    style={hobbies.length > 0 ? { marginTop: 16 } : undefined}
+                  >
+                    Interests
+                  </span>
+                  <div className="sp-chips">
+                    {interests.map((item, i) => (
+                      <span className="sp-chip" key={i}>
+                        🪐 {item}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* 04: Favourites */}
+        {hasFavourites && (
+          <section className="rv">
+            <h2>
+              <b>{nextSecNum()}</b>Favourites
+            </h2>
+
+            {hasFavTiles && (
+              <div
+                className="sp-fav"
+                style={{
+                  gridTemplateColumns: `repeat(${[favBook, favMovie, favSong].filter(Boolean).length}, 1fr)`,
+                }}
+              >
+                {favBook && (
+                  <div className="sp-card sp-tile">
+                    <em>📕</em>
+                    <small>Book</small>
+                    <strong>{favBook}</strong>
+                  </div>
+                )}
+                {favMovie && (
+                  <div className="sp-card sp-tile">
+                    <em>🎞️</em>
+                    <small>Movie</small>
+                    <strong>{favMovie}</strong>
+                  </div>
+                )}
+                {favSong && (
+                  <div className="sp-card sp-tile">
+                    <em>🎵</em>
+                    <small>Song</small>
+                    <strong>{favSong}</strong>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Cosmic Song Player Card powered by yt_link & yt_time */}
+            {hasSongSection && (
+              <div className={`sp-cosmic-card sp-song-card ${isPlaying ? 'playing' : ''}`}>
+                <div className="sp-song-main">
+                  <div className="sp-song-art">
+                    <div className="sp-song-art-in">✨</div>
+                  </div>
+                  <div className="sp-song-info">
+                    <div className="sp-song-eyebrow">ON REPEAT • FAV SONG</div>
+                    <div className="sp-song-title">{songLabel}</div>
+                    <div className="sp-song-sub">
+                      {songStatus || `Paused • ${songLabel}`}
+                      {' · '}
+                      <a href={directYtUrl} target="_blank" rel="noopener noreferrer">
+                        YouTube ↗
+                      </a>
+                    </div>
+                  </div>
+                  <div className="sp-song-ctrl">
+                    <div className="sp-eq" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                    <button
+                      className="sp-play-btn"
+                      type="button"
+                      onClick={handleTogglePlay}
+                      aria-label={`Play or pause ${songLabel}`}
+                    >
+                      {isPlaying ? (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z" />
+                        </svg>
+                      ) : (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M8 5.5v13l11-6.5z" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <div className="sp-song-bar-row">
+                  <span className="sp-song-time">{fmtTime(songPos)}</span>
+                  <div
+                    className="sp-song-track"
+                    role="slider"
+                    aria-label="Song progress"
+                    aria-valuenow={Math.round(songPos)}
+                    tabIndex={0}
+                    onClick={handleTrackSeek}
+                  >
+                    <div
+                      className="sp-song-fill"
+                      style={{
+                        width: `${Math.min(100, Math.max(0, (songPos / Math.max(1, songDur)) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="sp-song-time tot">{fmtTime(songDur)}</span>
+                </div>
+                {ytVideoId && (
+                  <div className="sp-yt-hidden">
+                    <div id="sp-yt-player" />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Favourite Quote Card with qt_emoji above */}
+            {favQuote && (
+              <div className="sp-card sp-bloom rv">
+                <div className="sp-fl">{quoteEmoji}</div>
+                <p>“{favQuote}”</p>
+                <small>— favourite quote</small>
+              </div>
+            )}
+
+            {/* 3D Flip Hidden Talent Card */}
+            {hiddenTalent && (
+              <div
+                className={`sp-flip ${flipped ? 'on' : ''}`}
+                tabIndex={0}
+                role="button"
+                aria-label="Tap to reveal hidden talent"
+                onClick={() => setFlipped((f) => !f)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setFlipped((f) => !f);
+                  }
+                }}
+              >
+                <div className="sp-fi">
+                  <div className="sp-fr">
+                    🤫 Hidden talent?
+                    <small>tap to reveal</small>
+                  </div>
+                  <div className="sp-bk">{hiddenTalent}</div>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 05: Navodaya Diaries Timeline */}
+        {hasDiaries && (
+          <section className="rv">
+            <h2>
+              <b>{nextSecNum()}</b>Navodaya Diaries
+            </h2>
+            <div className="sp-tl">
+              {navMeans && (
+                <div className="sp-card sp-it">
+                  <h3>What Navodaya means</h3>
+                  <p>{navMeans}</p>
                 </div>
               )}
 
-              <ul className="toc" aria-label="Inside this issue">
-                {siteData.contents.map((c) => (
-                  <li key={c.to}><a href={`#${c.to}`}><b>{c.p}</b>{c.t}</a></li>
-                ))}
-                <li>
-                  <a href={currentUser ? '#vault' : '#login'}>
-                    <b>20</b>{currentUser ? 'The Batch Vault (Unlocked ✨)' : 'The Batch Vault (Members Only 🔒)'}
-                  </a>
-                </li>
-              </ul>
+              {jnvMemory && (
+                <div className="sp-card sp-it">
+                  <h3>Favourite JNV memory</h3>
+                  {memoryChips.length > 1 ? (
+                    <div className="sp-chips">
+                      {memoryChips.map((m, i) => (
+                        <span className="sp-chip" key={i}>
+                          ✨ {m}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>{jnvMemory}</p>
+                  )}
+                </div>
+              )}
 
-              <div className="wall" ref={wallRef} aria-label="Last-day messages and Navodayan memories">
-                {siteData.wallScribbles.map((s, i) => (
-                  <span key={s.text} style={{ '--c': s.color, '--r': s.rotate, '--i': i, ...(s.size ? { fontSize: s.size } : {}) }}>
-                    {s.text}
+              {willMiss && (
+                <div className="sp-card sp-it">
+                  <h3>What I’ll miss</h3>
+                  {willMiss.length <= 28 ? <p className="sp-big">{willMiss}</p> : <p>{willMiss}</p>}
+                </div>
+              )}
+
+              {favTeacher && (
+                <div className="sp-card sp-it">
+                  <h3>Favourite teacher</h3>
+                  <p>{favTeacher}</p>
+                  {favTeacherReason && <p className="sp-mut">Why? {favTeacherReason}</p>}
+                </div>
+              )}
+
+              {jnvChanged && (
+                <div className="sp-card sp-it">
+                  <h3>How JNV changed me</h3>
+                  <p>{jnvChanged}</p>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Published Stories, Photos & Creative Works by this Student */}
+        {studentWorks.length > 0 && (
+          <section className="rv">
+            <h2>
+              <b>{nextSecNum()}</b>Published in The Chronicle
+            </h2>
+            <div className="sp-tl">
+              {studentWorks.map((work) => (
+                <div className="sp-card sp-it" key={work.id}>
+                  <h3>
+                    {work.section.toUpperCase()}
+                    {work.category ? ` · ${work.category}` : ''}
+                  </h3>
+                  {work.title && (
+                    <p style={{ fontWeight: 600, fontSize: 16, marginBottom: 6 }}>{work.title}</p>
+                  )}
+                  {work.image_url && (
+                    <img
+                      src={work.image_url}
+                      alt={work.title || work.excerpt || 'Student submission'}
+                      style={{
+                        width: '100%',
+                        borderRadius: 12,
+                        marginTop: 4,
+                        marginBottom: 8,
+                        display: 'block',
+                      }}
+                    />
+                  )}
+                  {(work.content || work.excerpt) && <p>{work.content || work.excerpt}</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Nicknames Section (Above Send Vibes — displays only given nicknames) */}
+        {studentNicknames.length > 0 && (
+          <section className="rv">
+            <h2>
+              <b>{nextSecNum()}</b>Nicknames
+            </h2>
+            <div className="sp-card sp-nick-card">
+              <div className="sp-nick-list">
+                {studentNicknames.map((n) => (
+                  <span className="sp-nick-chip" key={n.id}>
+                    <span>{n.nickname}</span>
+                    {isAdmin && n.authorName && (
+                      <small className="sp-nick-by">by {n.authorName}</small>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="sp-nick-del"
+                        onClick={() => onDeleteNickname?.(n.id)}
+                        aria-label={`Delete nickname ${n.nickname}`}
+                        title="Remove nickname"
+                      >
+                        ×
+                      </button>
+                    )}
                   </span>
                 ))}
               </div>
             </div>
           </section>
+        )}
 
-          <section id="note" className="band">
-            <div className="wrap">
-              <h2>A note from us</h2>
-              <p className="sub">Written by all of us, on the last page of the year.</p>
-              <article className="paper">
-                <p className="hand">{siteData.intro.greeting}</p>
-                {siteData.intro.paragraphs.map((t) => <p key={t}>{t}</p>)}
-                <p className="hand">{siteData.intro.signOff}</p>
-              </article>
-            </div>
-          </section>
-
-          <section id="people-preview" className="sec">
-            <div className="wrap">
-              <h2>People</h2>
-              <p className="sub">The faces behind the batch. Swipe, then tap any photo to open their profile.</p>
-              <div className="row">
-                {loading ? (
-                  <Skeletons n={4} />
-                ) : (
-                  people.slice(0, 8).map((p, i) => (
-                    <StudentCard
-                      key={p.id || `${p.name}-${i}`}
-                      person={p}
-                      index={i}
-                      onSelect={(student) => openProfile(student, 'people-preview')}
-                    />
-                  ))
-                )}
-              </div>
-              <div className="more">
-                <a className="btn" href="#people">View all people{loading ? '' : ` (${people.length})`}</a>
-              </div>
-            </div>
-          </section>
-
-          {/* Stories Section (Linked to student profiles) */}
-          <section id="stories" className="sec">
-            <div className="wrap">
-              <h2>Stories</h2>
-              <p className="sub">
-                Moments from between the bells, told by us.
-                {!currentUser && ' (Log in to read full essays)'}
-              </p>
-
-              {feature && (
-                <a className="feature" href="#stories" onClick={openStory(feature)}>
-                  <div className={`ph ${feature.color_class || 'c6'}`}>
-                    {feature.image_url && (
-                      <img src={sized(feature.image_url, 800)} alt="" loading="lazy" onError={hide} />
-                    )}
-                  </div>
-                  <div className="fb">
-                    <span className="chip">
-                      {feature.category || 'Story'} {currentUser ? '· Unlocked ✨' : '· 🔒'}
-                    </span>
-                    <h3>{feature.title}</h3>
-                    <p>{feature.excerpt}</p>
-                    {feature.author ? (
-                      <AuthorBadge
-                        author={feature.author}
-                        onOpenProfile={(st) => openProfile(st, 'stories')}
-                      />
-                    ) : (
-                      <span className="by">{feature.authorName}</span>
-                    )}
-                  </div>
-                </a>
-              )}
-
-              <div className="minis">
-                {minis.map((s) => (
-                  <a className="mini" key={s.id} href="#stories" onClick={openStory(s)}>
-                    <div className={`ph ${s.color_class || 'c2'}`}>
-                      {s.image_url && (
-                        <img src={sized(s.image_url, 300)} alt="" loading="lazy" onError={hide} />
-                      )}
-                    </div>
-                    <div>
-                      <span className="chip">{s.category || 'Story'}</span>
-                      <h3>{s.title}</h3>
-                      {s.author ? (
-                        <AuthorBadge
-                          author={s.author}
-                          compact
-                          onOpenProfile={(st) => openProfile(st, 'stories')}
-                        />
-                      ) : (
-                        <span className="by">{s.authorName}</span>
-                      )}
-                    </div>
-                  </a>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Photos Section (Linked to student profiles) */}
-          <section id="photos" className="sec">
-            <div className="wrap">
-              <h2>Photos</h2>
-              <p className="sub">Campus corners and small moments we want to keep.</p>
-              <div className="snaps">
-                {photosList.map((p, idx) => {
-                  const caption = p.excerpt || p.title || 'campus moment';
-                  return (
-                    <a className="snap" key={p.id || `${caption}-${idx}`} href="#photos" onClick={openPhoto(p)}>
-                      <div className={`ph ${p.color_class || 'c6'}`}>
-                        {p.image_url && (
-                          <img src={sized(p.image_url, 600)} alt={caption} loading="lazy" onError={hide} />
-                        )}
-                      </div>
-                      <span>{caption}</span>
-                      {p.author && (
-                        <div className="snap-author">
-                          <AuthorBadge
-                            author={p.author}
-                            compact
-                            onOpenProfile={(st) => openProfile(st, 'photos')}
-                          />
-                        </div>
-                      )}
-                    </a>
-                  );
-                })}
-              </div>
-              <div className="more">
-                <a className="btn" href={currentUser ? '#vault/submit' : '#login'}>
-                  {currentUser ? '+ Share a Campus Photo' : 'Login to Share Photos 🔒'}
-                </a>
-              </div>
-            </div>
-          </section>
-
-          {/* Creative Work Section (Linked to student profiles) */}
-          <section id="creative" className="sec">
-            <div className="wrap">
-              <h2>Creative work</h2>
-              <p className="sub">Poems, stories and sketches from the margins of our notebooks.</p>
-              <div className="works">
-                {creativeList.map((w, idx) => (
-                  <a
-                    className="paper work"
-                    key={w.id || `${w.title}-${idx}`}
-                    href="#creative"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (!currentUser) {
-                        trackActivity('locked_content_attempt', {
-                          targetStudentId: w.student_id || null,
-                          meta: { type: 'creative', item_id: w.id, title: w.title },
-                        });
-                        say('Log in to read full creative works 🔒');
-                      } else {
-                        trackActivity('creative_read', {
-                          targetStudentId: w.student_id || null,
-                          meta: { item_id: w.id, title: w.title, category: w.category },
-                        });
-                        setReaderItem({ type: 'story', ...w });
-                      }
-                    }}
-                  >
-                    <span className="tab">{w.category || 'Creative'}</span>
-                    {w.image_url ? (
-                      <div className={`ph art has-img ${w.color_class || 'c5'}`}>
-                        <img src={sized(w.image_url, 800)} alt={w.title || ''} loading="lazy" onError={hide} />
-                      </div>
-                    ) : (
-                      w.color_class && <div className={`ph art ${w.color_class}`} />
-                    )}
-                    <h3>{w.title}</h3>
-                    <p>{w.excerpt}</p>
-                    {w.author ? (
-                      <AuthorBadge
-                        author={w.author}
-                        onOpenProfile={(st) => openProfile(st, 'creative')}
-                      />
-                    ) : (
-                      <p className="hand">by {w.authorName || 'JNV Student'}</p>
-                    )}
-                  </a>
-                ))}
-
-                <div className="submit">
-                  <b>Wrote, drew or made something?</b>
-                  <span>Publish it directly under your student profile in The Chronicle.</span>
-                  <a
-                    className="btn solid small"
-                    href={currentUser ? '#vault/submit' : '#login'}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (currentUser) {
-                        window.location.hash = 'vault/submit';
-                      } else {
-                        say('Log in first so your work links to your profile 🔒');
-                        window.location.hash = 'login';
-                      }
-                    }}
-                  >
-                    {currentUser ? 'Publish Your Piece ✨' : 'Login & Send Your Piece'}
-                  </a>
-                </div>
-              </div>
-            </div>
-          </section>
-        </main>
-      )}
-
-      <footer className="foot">
-        <div className="wrap">
-          <p className="bye">{m.footerBye}</p>
-          <p className="sign">{m.footerSign}</p>
-          <nav aria-label="Footer">
-            {links.slice(1).map(navLink)}
-            <a href={currentUser ? '#vault' : '#login'}>{currentUser ? 'Batch Vault' : 'Student Login'}</a>
-          </nav>
-          <p className="fine">{m.finePrint}</p>
-        </div>
-      </footer>
-
-      <nav className="dock" aria-label="Quick navigation">
-        {links.slice(0, 4).map(navLink)}
-        <a href={currentUser ? '#vault' : '#login'} className={page === 'vault' || page === 'login' ? 'on' : ''}>
-          {currentUser ? 'Vault' : 'Login'}
-        </a>
-      </nav>
-
-      {/* Unlocked Story / Photo / Creative Reader Modal */}
-      {readerItem && (
-        <>
-          <div className="scrim" onClick={() => setReaderItem(null)} />
-          <div className="reader-modal" role="dialog" aria-modal="true" aria-label={readerItem.title || readerItem.excerpt}>
-            <button type="button" className="x" onClick={() => setReaderItem(null)} aria-label="Close">×</button>
-            {readerItem.image_url && (
-              <div className={`ph reader-img ${readerItem.color_class || 'c1'}`}>
-                <img src={sized(readerItem.image_url, 1200)} alt="" />
-              </div>
-            )}
-            <div className="reader-body">
-              {readerItem.category && <span className="chip">{readerItem.category}</span>}
-              {readerItem.title && <h3>{readerItem.title}</h3>}
-              {readerItem.author ? (
-                <AuthorBadge
-                  author={readerItem.author}
-                  onOpenProfile={(st) => openProfile(st, 'top')}
-                />
-              ) : (
-                readerItem.authorName && <p className="by">{readerItem.authorName}</p>
-              )}
-              <p className="reader-text">{readerItem.content || readerItem.excerpt}</p>
+        {/* Yearbook Wall Emoji Reactions */}
+        <section className="rv">
+          <div className="sp-cosmic-card sp-vibes-card">
+            <div className="sp-vibes-kick">{nextSecNum()} // YEARBOOK WALL</div>
+            <h3 className="sp-vibes-title">Send Vibes to {firstName}</h3>
+            <p className="sp-vibes-sub">Tap an emoji to shower starlight &amp; wishes</p>
+            <div className="sp-vibes-grid">
+              {[
+                { k: 'heart', em: '💙' },
+                { k: 'sparkle', em: '✨' },
+                { k: 'rocket', em: '🚀' },
+                { k: 'noodle', em: '🍜' },
+              ].map((btn) => (
+                <button
+                  key={btn.k}
+                  className={`sp-vibe-btn ${poppedKey === btn.k ? 'pop' : ''}`}
+                  type="button"
+                  data-k={btn.k}
+                  onClick={(e) => handleVibeClick(e, btn.k, btn.em)}
+                >
+                  <span className="sp-vibe-em">{btn.em}</span>
+                  <span className="sp-vibe-num">{vibes[btn.k]}</span>
+                </button>
+              ))}
             </div>
           </div>
-        </>
-      )}
+        </section>
 
-      <div className={`toast ${toastOn ? 'on' : ''}`} role="status" aria-live="polite">{toast}</div>
+        {/* One More Thing Card */}
+        {(extraTitle || extraBrief) && (
+          <section className="rv">
+            <div className="sp-card sp-last">
+              <span className="sp-lb">One more thing…</span>
+              {extraTitle && <div className="sp-bas">{extraTitle}</div>}
+              {extraBrief && <p>{extraBrief}</p>}
+            </div>
+          </section>
+        )}
+
+        {/* Exclusive Classmate Notes Wall */}
+        <section className="rv">
+          <h2>
+            <b>{nextSecNum()}</b>Classmate Notes
+          </h2>
+
+          {!composerOpen ? (
+            <div className="sp-pen-row">
+              <button
+                type="button"
+                className="sp-pen-btn"
+                onClick={() => {
+                  setComposerOpen(true);
+                  setComposerMode(null);
+                  setComposerFeedback(null);
+                }}
+                aria-label="Write a note or nickname"
+                title="Write a note or nickname"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
+              </button>
+            </div>
+          ) : currentUser ? (
+            <div className="sp-card sp-note-form">
+              <div className="sp-composer-head">
+                <span className="sp-lb" style={{ marginBottom: 0 }}>
+                  Signing as {currentUser.qt_emoji || '✨'} {currentUser.name}
+                </span>
+                <button
+                  type="button"
+                  className="sp-composer-close"
+                  onClick={() => {
+                    setComposerOpen(false);
+                    setComposerMode(null);
+                    setComposerFeedback(null);
+                  }}
+                  aria-label="Close"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="sp-mode-tabs" role="group" aria-label="Choose Notes or Nicknames">
+                <button
+                  type="button"
+                  className={`sp-mode-btn ${composerMode === 'note' ? 'on' : ''}`}
+                  onClick={() => handleSelectComposerMode('note')}
+                >
+                  Notes
+                </button>
+                <button
+                  type="button"
+                  className={`sp-mode-btn ${composerMode === 'nickname' ? 'on' : ''}`}
+                  onClick={() => handleSelectComposerMode('nickname')}
+                >
+                  Nicknames
+                </button>
+              </div>
+
+              {composerMode === 'note' && (
+                <form className="sp-composer-body" onSubmit={handleAddNote}>
+                  <textarea
+                    ref={noteInputRef}
+                    rows={2}
+                    autoFocus
+                    className="sp-note-input"
+                    placeholder={`Write a yearbook memory for ${firstName}…`}
+                    value={noteText}
+                    onChange={(e) => {
+                      setNoteText(e.target.value);
+                      if (composerFeedback) setComposerFeedback(null);
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="sp-pill-btn sp-post-btn"
+                    disabled={!noteText.trim()}
+                  >
+                    Post Note
+                  </button>
+                </form>
+              )}
+
+              {composerMode === 'nickname' && (
+                <form className="sp-composer-body" onSubmit={handleNicknameSubmit}>
+                  <small className="sp-anon-hint">
+                    Posted anonymously — your name will not be shown
+                  </small>
+                  <input
+                    ref={nickInputRef}
+                    type="text"
+                    maxLength={40}
+                    autoFocus
+                    className="sp-note-input sp-nick-input"
+                    placeholder={`Give ${firstName} a nickname…`}
+                    value={nicknameInput}
+                    onChange={(e) => {
+                      setNicknameInput(e.target.value);
+                      if (composerFeedback) setComposerFeedback(null);
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="sp-pill-btn sp-post-btn"
+                    disabled={savingNickname || !nicknameInput.trim()}
+                  >
+                    {savingNickname ? 'Posting…' : 'Post Nickname'}
+                  </button>
+                </form>
+              )}
+
+              {composerFeedback && (
+                <p
+                  className={`sp-nick-msg ${composerFeedback.type === 'err' ? 'err' : 'ok'}`}
+                  role="status"
+                >
+                  {composerFeedback.text}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="sp-card" style={{ textAlign: 'center', position: 'relative' }}>
+              <button
+                type="button"
+                className="sp-composer-close"
+                style={{ position: 'absolute', top: 12, right: 14 }}
+                onClick={() => setComposerOpen(false)}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+              <small style={{ display: 'block', padding: '4px 18px' }}>
+                Log in with your batch password to sign {firstName}’s wall or give a nickname
+              </small>
+              <button
+                type="button"
+                className="sp-pill-btn"
+                style={{ marginTop: 10 }}
+                onClick={onOpenLogin}
+              >
+                Login
+              </button>
+            </div>
+          )}
+
+          {wallNotes.map((n) => (
+            <div className="sp-card" key={n.id} style={{ marginTop: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="sp-lb" style={{ marginBottom: 4 }}>
+                  {n.emoji} {n.author}
+                </span>
+                {currentUser && String(currentUser.id) === String(n.authorId) && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteNote(n.id)}
+                    aria-label="Delete your note"
+                    style={{
+                      background: 'none',
+                      border: 0,
+                      color: 'var(--mut)',
+                      cursor: 'pointer',
+                      fontSize: 12,
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+              <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{n.text}</p>
+            </div>
+          ))}
+        </section>
+
+        {/* Footer */}
+        <footer className="sp-footer">
+          {insta && (
+            <a
+              className="sp-ig sp-ig-foot"
+              href={insta.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${fullName} on Instagram`}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r=".7" fill="currentColor" />
+              </svg>
+              {insta.handle}
+            </a>
+          )}
+
+          <div>
+            Made with 🤍 for {fullName}
+            <br />
+            JNV memories, forever ✨
+          </div>
+
+          <div className="sp-foot-nav">
+            {total > 1 && (
+              <button type="button" className="sp-pill-btn" onClick={() => onStep(-1)}>
+                ← Prev
+              </button>
+            )}
+            <button type="button" className="sp-pill-btn" onClick={onBack}>
+              All Students
+            </button>
+            {total > 1 && (
+              <button type="button" className="sp-pill-btn" onClick={() => onStep(1)}>
+                Next →
+              </button>
+            )}
+          </div>
+        </footer>
+      </main>
+
+      {/* Full-Size Profile Picture Lightbox Modal */}
+      {photoUrl && !imgFailed && (
+        <div
+          className={`sp-pfp-modal ${pfpOpen ? 'open' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Full size profile picture of ${fullName}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPfpOpen(false);
+          }}
+        >
+          <button
+            className="sp-pfp-close"
+            type="button"
+            aria-label="Close full size photo"
+            onClick={() => setPfpOpen(false)}
+          >
+            ✕
+          </button>
+          <div className="sp-pfp-box">
+            <img className="sp-pfp-full" src={photoUrl} alt={`${fullName} full size`} />
+            <p className="sp-pfp-cap">
+              {fullName}
+              {insta ? ` · ${insta.handle}` : house ? ` · ${house} House` : ''}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
