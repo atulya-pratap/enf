@@ -810,6 +810,48 @@
 .sp-big { font: 600 28px/1.2 'Playfair Display', Georgia, serif; }
 .sp-mut { color: var(--mut); font-size: 13px; margin-top: 6px !important; }
 
+/* ---------- Nicknames Display Section (Above Send Vibes) ---------- */
+.sp-nick-card {
+  text-align: left;
+}
+.sp-nick-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.sp-nick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  background: linear-gradient(135deg, rgba(110, 168, 255, 0.14), rgba(167, 139, 250, 0.16));
+  border: 1px solid var(--gold);
+  box-shadow: 0 4px 14px -8px var(--gold);
+}
+.sp-nick-by {
+  font-size: 10px !important;
+  letter-spacing: 0.04em !important;
+  text-transform: none !important;
+  color: var(--gold) !important;
+  opacity: 0.9;
+}
+.sp-nick-del {
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  color: var(--mut);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sp-nick-del:hover {
+  color: #ff7b84;
+}
+
 /* ---------- Yearbook Wall Reaction Section ---------- */
 .sp-vibes-card { margin-top: 28px; padding: 24px 16px 20px; text-align: center; }
 .sp-vibes-kick { font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: #e5c158; }
@@ -839,7 +881,7 @@
 .sp-vibe-btn[data-k='noodle'] .sp-vibe-num { color: #fdba74; }
 .sp-particle { position: fixed; pointer-events: none; z-index: 40; font-size: 20px; will-change: transform, opacity; }
 
-/* ---------- One More Thing, Nicknames, Classmate Notes & Footer ---------- */
+/* ---------- One More Thing, Classmate Notes Pen Composer & Footer ---------- */
 .sp-last p { margin: 8px 0 0; }
 .sp-bas {
   display: inline-block;
@@ -847,75 +889,118 @@
   animation: sp-shine 6s linear infinite, sp-wig 7s ease-in-out infinite;
 }
 
-.sp-nick-card {
-  text-align: left;
-}
-.sp-nick-list {
+.sp-pen-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
-  margin-bottom: 16px;
+  justify-content: center;
+  padding: 6px 0 4px;
 }
-.sp-nick-chip {
+.sp-pen-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 13px;
-  border-radius: 99px;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--ink);
-  background: linear-gradient(135deg, rgba(110, 168, 255, 0.14), rgba(167, 139, 250, 0.16));
-  border: 1px solid var(--gold);
-  box-shadow: 0 4px 14px -8px var(--gold);
-}
-.sp-nick-by {
-  font-size: 10px !important;
-  letter-spacing: 0.04em !important;
-  text-transform: none !important;
-  color: var(--gold) !important;
-  opacity: 0.9;
-}
-.sp-nick-del {
-  background: none;
-  border: 0;
-  padding: 0 2px;
-  color: var(--mut);
-  font-size: 15px;
-  line-height: 1;
+  justify-content: center;
   cursor: pointer;
+  box-shadow: 0 10px 26px -14px rgba(70, 50, 160, 0.55);
+  transition: transform 0.2s ease, border-color 0.2s ease;
 }
-.sp-nick-del:hover {
-  color: #ff7b84;
+.sp-pen-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
 }
-.sp-nick-empty {
-  margin: 0 0 14px;
-  font-size: 13.5px;
-  color: var(--mut);
+.sp-pen-btn:active {
+  transform: scale(0.94);
 }
-.sp-nick-form {
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
-}
-.sp-nick-row {
+
+.sp-note-form { text-align: left; }
+.sp-composer-head {
   display: flex;
-  gap: 8px;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
 }
-.sp-nick-input {
-  flex: 1;
-  min-width: 0;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 99px;
-}
-.sp-nick-btn {
+.sp-composer-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
   flex-shrink: 0;
+}
+.sp-composer-close:hover {
+  color: var(--ink);
+  border-color: var(--gold);
+}
+
+.sp-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sp-mode-btn {
+  height: 38px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--bg1);
+  color: var(--ink);
+  font: 500 13px/1 'Poppins', sans-serif;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.sp-mode-btn:hover {
+  border-color: var(--gold);
+}
+.sp-mode-btn.on {
   background: linear-gradient(135deg, var(--a), var(--b));
   color: #fff;
   border-color: transparent;
 }
-.sp-nick-btn:disabled {
+
+.sp-composer-body {
+  margin-top: 12px;
+}
+.sp-anon-hint {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 11px !important;
+  letter-spacing: 0.04em !important;
+  text-transform: none !important;
+}
+.sp-note-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg1);
+  color: var(--ink);
+  font: 400 14px/1.5 'Poppins', sans-serif;
+  resize: vertical;
+}
+.sp-nick-input {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+}
+.sp-post-btn {
+  margin-top: 10px;
+  background: linear-gradient(135deg, var(--a), var(--b));
+  color: #fff;
+  border-color: transparent;
+}
+.sp-post-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -929,26 +1014,6 @@
 }
 .sp-nick-msg.err {
   color: #ff7b84;
-}
-.sp-nick-login {
-  padding-top: 12px;
-  border-top: 1px dashed var(--line);
-  text-align: center;
-}
-.sp-nick-login small {
-  display: block;
-}
-
-.sp-note-form { text-align: left; }
-.sp-note-input {
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--bg1);
-  color: var(--ink);
-  font: 400 14px/1.5 'Poppins', sans-serif;
-  resize: vertical;
 }
 
 .sp-footer {
