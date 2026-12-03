@@ -100,7 +100,11 @@ export default function StudentProfile({
   total,
   theme,
   currentUser,
+  isAdmin = false,
+  nicknames = [],
   submissions = [],
+  onAddNickname,
+  onDeleteNickname,
   onToggleTheme,
   onOpenMyProfile,
   onOpenVault,
@@ -123,6 +127,9 @@ export default function StudentProfile({
   const [flipped, setFlipped] = useState(false);
   const [typedDream, setTypedDream] = useState('');
   const [termVisible, setTermVisible] = useState(false);
+
+  const [nicknameInput, setNicknameInput] = useState('');
+  const [savingNickname, setSavingNickname] = useState(false);
 
   const [wallNotes, setWallNotes] = useState([]);
   const [noteText, setNoteText] = useState('');
@@ -167,6 +174,12 @@ export default function StudentProfile({
     [submissions, person.id]
   );
 
+  // All anonymous nicknames given to this student
+  const studentNicknames = useMemo(
+    () => nicknames.filter((n) => String(n.target_student_id) === String(person.id)),
+    [nicknames, person.id]
+  );
+
   useEffect(() => {
     if (!document.querySelector(`link[href="${PROFILE_FONTS}"]`)) {
       const l = document.createElement('link');
@@ -205,6 +218,7 @@ export default function StudentProfile({
     setSongPos(startSec);
     setSongDur(defaultDur);
     setSongStatus(songLabel ? `Paused • ${songLabel}` : '');
+    setNicknameInput('');
     setNoteText('');
     pendingPlayRef.current = false;
     startedOnceRef.current = false;
@@ -538,6 +552,22 @@ export default function StudentProfile({
       } catch {}
       return next;
     });
+  };
+
+  const handleNicknameSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = nicknameInput.trim();
+    if (!currentUser || !trimmed || savingNickname) return;
+
+    setSavingNickname(true);
+    try {
+      await onAddNickname?.(person.id, trimmed);
+      setNicknameInput('');
+    } catch {
+      // Error toast is handled by App.jsx
+    } finally {
+      setSavingNickname(false);
+    }
   };
 
   const handleAddNote = (e) => {
@@ -1366,6 +1396,82 @@ export default function StudentProfile({
             </div>
           </section>
         )}
+
+        {/* Anonymous Nicknames Section */}
+        <section className="rv">
+          <h2>
+            <b>{nextSecNum()}</b>Nicknames
+          </h2>
+
+          <div className="sp-card sp-nick-card">
+            {studentNicknames.length > 0 ? (
+              <div className="sp-nick-list">
+                {studentNicknames.map((n) => (
+                  <span className="sp-nick-chip" key={n.id}>
+                    <span>🏷️ {n.nickname}</span>
+                    {isAdmin && n.authorName && (
+                      <small className="sp-nick-by">by {n.authorName}</small>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="sp-nick-del"
+                        onClick={() => onDeleteNickname?.(n.id)}
+                        aria-label={`Delete nickname ${n.nickname}`}
+                        title="Remove nickname"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="sp-nick-empty">
+                No nicknames yet — be the first to give {firstName} one!
+              </p>
+            )}
+
+            {currentUser ? (
+              <form className="sp-nick-form" onSubmit={handleNicknameSubmit}>
+                <span className="sp-lb">
+                  Give {firstName} a nickname (posted anonymously)
+                </span>
+                <div className="sp-nick-row">
+                  <input
+                    type="text"
+                    maxLength={40}
+                    className="sp-note-input sp-nick-input"
+                    placeholder="e.g. Chhota Bheem, Einstein, Maggi King…"
+                    value={nicknameInput}
+                    onChange={(e) => setNicknameInput(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className="sp-pill-btn sp-nick-btn"
+                    disabled={savingNickname || !nicknameInput.trim()}
+                  >
+                    {savingNickname ? 'Adding…' : 'Add 🏷️'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="sp-nick-login">
+                <small>
+                  Log in with your batch password to give {firstName} an anonymous nickname
+                </small>
+                <button
+                  type="button"
+                  className="sp-pill-btn"
+                  style={{ marginTop: 10 }}
+                  onClick={onOpenLogin}
+                >
+                  Login to Give Nickname 🔒
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Exclusive Classmate Notes Wall */}
         <section className="rv">
