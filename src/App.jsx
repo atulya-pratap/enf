@@ -135,6 +135,9 @@ const siteData = {
 const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
 const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
 
+// Put your own numeric student ID here (e.g. '12') so only you can see who gave each nickname
+const ADMIN_STUDENT_ID = '';
+
 const SESSION_KEY = 'chronicle_student_session_id';
 const DEVICE_ID_KEY = 'chronicle_device_id';
 const TAB_SESSION_KEY = 'chronicle_tab_session_id';
@@ -303,6 +306,7 @@ export default function App() {
   const [submissionsData, setSubmissionsData] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
   const [confessionsData, setConfessionsData] = useState([]);
+  const [nicknamesData, setNicknamesData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [toast, setToast] = useState('');
@@ -422,6 +426,18 @@ export default function App() {
     };
   }, [userMenuOpen]);
 
+  const currentUser = useMemo(() => {
+    if (!currentUserId) return null;
+    const found = peopleData.find((p) => String(p.id) === String(currentUserId));
+    return stripSecret(found);
+  }, [peopleData, currentUserId]);
+
+  const isAdmin = useMemo(() => {
+    if (!currentUser) return false;
+    if (ADMIN_STUDENT_ID && String(currentUser.id) === String(ADMIN_STUDENT_ID)) return true;
+    return currentUser.is_admin === true || String(currentUser.role || '').toLowerCase() === 'admin';
+  }, [currentUser]);
+
   // Fetch students AND submissions from Supabase
   useEffect(() => {
     (async () => {
@@ -452,6 +468,28 @@ export default function App() {
     })();
   }, []);
 
+  // Fetch anonymous nicknames (only select author_student_id when logged in as admin)
+  useEffect(() => {
+    (async () => {
+      try {
+        const columns = isAdmin
+          ? 'id, target_student_id, author_student_id, nickname, created_at'
+          : 'id, target_student_id, nickname, created_at';
+
+        const { data, error } = await supabase
+          .from('nicknames')
+          .select(columns)
+          .order('created_at', { ascending: true });
+
+        if (!error && Array.isArray(data)) {
+          setNicknamesData(data);
+        }
+      } catch (err) {
+        console.error('Could not load nicknames:', err);
+      }
+    })();
+  }, [isAdmin]);
+
   // Fetch activity logs & anonymous confessions ONLY when logged in
   useEffect(() => {
     if (!currentUserId) {
@@ -480,6 +518,18 @@ export default function App() {
     })();
   }, [currentUserId]);
 
+  // Resolve sender names for nicknames ONLY when isAdmin is true
+  const resolvedNicknames = useMemo(() => {
+    const byId = new Map(peopleData.map((s) => [String(s.id), s.name]));
+    return nicknamesData.map((item) => ({
+      ...item,
+      authorName:
+        isAdmin && item.author_student_id != null
+          ? byId.get(String(item.author_student_id)) || `ID #${item.author_student_id}`
+          : null,
+    }));
+  }, [nicknamesData, peopleData, isAdmin]);
+
   // Resolve each submission's author either from the Supabase join or from the loaded student map
   const resolvedSubmissions = useMemo(() => {
     const byId = new Map(peopleData.map((s) => [String(s.id), stripSecret(s)]));
@@ -504,12 +554,6 @@ export default function App() {
     const db = resolvedSubmissions.filter((s) => s.section === 'creative');
     return db.length > 0 ? db : siteData.creativeFallback;
   }, [resolvedSubmissions]);
-
-  const currentUser = useMemo(() => {
-    if (!currentUserId) return null;
-    const found = peopleData.find((p) => String(p.id) === String(currentUserId));
-    return stripSecret(found);
-  }, [peopleData, currentUserId]);
 
   useEffect(() => { setTopPfpBad(false); }, [currentUser?.id, currentUser?.photo_url]);
 
@@ -851,6 +895,71 @@ export default function App() {
     }
   };
 
+  const handleCreateNickname = async (targetStudentId, rawNickname) => {
+    if (!currentUser) return;
+    const cleanNick = String(rawNickname || '').trim();
+    if (!cleanNick) return;
+
+    const duplicate = nicknamesData.some(
+      (n) =>
+        String(n.target_student_id) === String(targetStudentId) &&
+        String(n.nickname || '').trim().toLowerCase() === cleanNick.toLowerCase()
+    );
+    if (duplicate) {
+      say('That nickname is already on their wall!');
+      return;
+    }
+
+    const targetIdVal = Number.isFinite(Number(targetStudentId))
+      ? Number(targetStudentId)
+      : targetStudentId;
+    const authorIdVal = Number.isFinite(Number(currentUser.id))
+      ? Number(currentUser.id)
+      : currentUser.id;
+
+    const selectCols = isAdmin
+      ? 'id, target_student_id, author_student_id, nickname, created_at'
+      : 'id, target_student_id, nickname, created_at';
+
+    const { data, error } = await supabase
+      .from('nicknames')
+      .insert([
+        {
+          target_student_id: targetIdVal,
+          author_student_id: authorIdVal,
+          nickname: cleanNick,
+        },
+      ])
+      .select(selectCols)
+      .single();
+
+    if (error) {
+      console.error('Supabase nickname insert error:', error);
+      say(`Could not save nickname: ${error.message}`);
+      throw error;
+    }
+
+    if (data) {
+      setNicknamesData((prev) => [...prev, data]);
+      trackActivity('nickname_added', {
+        targetStudentId: targetIdVal,
+        meta: { nickname: cleanNick },
+      });
+      say('Nickname added anonymously! 🏷️');
+    }
+  };
+
+  const handleDeleteNickname = async (nicknameId) => {
+    if (!isAdmin) return;
+    const { error } = await supabase.from('nicknames').delete().eq('id', nicknameId);
+    if (error) {
+      say(`Could not delete nickname: ${error.message}`);
+      return;
+    }
+    setNicknamesData((prev) => prev.filter((n) => String(n.id) !== String(nicknameId)));
+    say('Nickname removed');
+  };
+
   const openProfile = useCallback((person, fromSection) => {
     setUserMenuOpen(false);
     setReaderItem(null);
@@ -933,7 +1042,11 @@ export default function App() {
         total={activeProfileList.length}
         theme={theme}
         currentUser={currentUser}
+        isAdmin={isAdmin}
+        nicknames={resolvedNicknames}
         submissions={resolvedSubmissions}
+        onAddNickname={handleCreateNickname}
+        onDeleteNickname={handleDeleteNickname}
         onTrackActivity={trackActivity}
         onToggleTheme={toggleTheme}
         onOpenMyProfile={() => currentUser && openProfile(currentUser, 'my_profile_menu')}
