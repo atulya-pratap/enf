@@ -82,17 +82,31 @@ const splitAchievements = (raw) => {
   return [s];
 };
 
-const hashSeed = (str) => {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-  return h;
-};
-
 const fmtTime = (sec) => {
   const s = Math.max(0, Math.floor(sec || 0));
   const m = Math.floor(s / 60);
   const rem = s % 60;
   return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+};
+
+const getRocketGoalMessage = (goalRaw) => {
+  const g = clean(goalRaw).toLowerCase();
+  if (/engineer|iit|jee|software|developer|coding|cs\b/.test(g)) {
+    return 'Aim high, future engineer 🚀';
+  }
+  if (/doctor|mbbs|neet|surgeon|medical|dermatologist|cardiologist/.test(g)) {
+    return 'Aim high, future doctor 🚀';
+  }
+  if (/ias|ips|upsc|civil|officer|admin/.test(g)) {
+    return 'Aim high, future officer 🚀';
+  }
+  if (/scientist|research|astro|physic|isro|nasa/.test(g)) {
+    return 'Reach for the stars, future scientist 🚀';
+  }
+  if (/business|entrepreneur|startup|ceo|founder|\bca\b|finance/.test(g)) {
+    return 'Build your empire, future leader 🚀';
+  }
+  return 'To the moon and beyond 🚀';
 };
 
 export default function StudentProfile({
@@ -102,8 +116,13 @@ export default function StudentProfile({
   theme,
   currentUser,
   isAdmin = false,
+  likeCount = 0,
+  isLiked = false,
+  vibeCounts = { heart: 0, sparkle: 0, rocket: 0, noodle: 0 },
   nicknames = [],
   submissions = [],
+  onToggleLike,
+  onSendVibe,
   onAddNickname,
   onDeleteNickname,
   onToggleTheme,
@@ -117,10 +136,14 @@ export default function StudentProfile({
 }) {
   const canvasRef = useRef(null);
   const avatarRef = useRef(null);
+  const likeBtnRef = useRef(null);
   const termRef = useRef(null);
   const userMenuRef = useRef(null);
   const noteInputRef = useRef(null);
   const nickInputRef = useRef(null);
+  const lastAvatarTapRef = useRef(0);
+  const singleTapTimerRef = useRef(null);
+  const vibeStepRef = useRef({ heart: 0, sparkle: 0, rocket: 0, noodle: 0 });
 
   const [progress, setProgress] = useState(0);
   const [imgFailed, setImgFailed] = useState(false);
@@ -131,9 +154,18 @@ export default function StudentProfile({
   const [typedDream, setTypedDream] = useState('');
   const [termVisible, setTermVisible] = useState(false);
 
+  // Like & Double-Tap Instagram Heart Animation State
+  const [likePopping, setLikePopping] = useState(false);
+  const [bigHeartKey, setBigHeartKey] = useState(0);
+
+  // Send Vibes Message State
+  const [vibeMessage, setVibeMessage] = useState('Sending you all the love 💙');
+  const [vibeMsgKey, setVibeMsgKey] = useState(0);
+  const [poppedKey, setPoppedKey] = useState(null);
+
   // Classmate Notes & Nickname Composer State
   const [composerOpen, setComposerOpen] = useState(false);
-  const [composerMode, setComposerMode] = useState(null); // null | 'note' | 'nickname'
+  const [composerMode, setComposerMode] = useState(null);
   const [nicknameInput, setNicknameInput] = useState('');
   const [savingNickname, setSavingNickname] = useState(false);
   const [composerFeedback, setComposerFeedback] = useState(null);
@@ -159,21 +191,32 @@ export default function StudentProfile({
   const startedOnceRef = useRef(false);
 
   const studentKey = clean(person.id ?? person.name ?? 'student');
-  const defaultVibes = useMemo(() => {
-    if (clean(person.name).toLowerCase() === 'riya rai') {
-      return { heart: 55, sparkle: 33, rocket: 17, noodle: 23 };
-    }
-    const h = hashSeed(studentKey);
-    return {
-      heart: 18 + (h % 45),
-      sparkle: 12 + ((h >> 3) % 34),
-      rocket: 7 + ((h >> 6) % 22),
-      noodle: 9 + ((h >> 9) % 26),
-    };
-  }, [person.name, studentKey]);
 
-  const [vibes, setVibes] = useState(defaultVibes);
-  const [poppedKey, setPoppedKey] = useState(null);
+  const vibeMessagesMap = useMemo(
+    () => ({
+      heart: [
+        'Sending you all the love 💙',
+        'You deserve all the happiness 💙',
+        'Always cheering for you 💙',
+      ],
+      sparkle: [
+        'May your whole wishlist come true ✨',
+        'Keep shining bright, starlight ✨',
+        'Wishing you magic in every chapter ✨',
+      ],
+      rocket: [
+        getRocketGoalMessage(person.future_goal),
+        'Sky is just the beginning 🚀',
+        'Keep chasing your biggest dreams 🚀',
+      ],
+      noodle: [
+        'Late-night Maggi memories forever 🍜',
+        'Extra Maggi & good vibes always 🍜',
+        'Never forgetting our hostel feasts 🍜',
+      ],
+    }),
+    [person.future_goal]
+  );
 
   // All stories, photos & creative works created by this student
   const studentWorks = useMemo(
@@ -225,6 +268,10 @@ export default function StudentProfile({
     setSongPos(startSec);
     setSongDur(defaultDur);
     setSongStatus(songLabel ? `Paused • ${songLabel}` : '');
+    setBigHeartKey(0);
+    setVibeMessage('Sending you all the love 💙');
+    setVibeMsgKey(0);
+    vibeStepRef.current = { heart: 0, sparkle: 0, rocket: 0, noodle: 0 };
     setComposerOpen(false);
     setComposerMode(null);
     setNicknameInput('');
@@ -234,19 +281,16 @@ export default function StudentProfile({
     startedOnceRef.current = false;
 
     try {
-      const savedVibes = JSON.parse(localStorage.getItem(`jnv-vibes-${studentKey}`) || 'null');
-      setVibes(savedVibes ? { ...defaultVibes, ...savedVibes } : defaultVibes);
-    } catch {
-      setVibes(defaultVibes);
-    }
-
-    try {
       const savedNotes = JSON.parse(localStorage.getItem(`jnv-wall-notes-${studentKey}`) || '[]');
       setWallNotes(Array.isArray(savedNotes) ? savedNotes : []);
     } catch {
       setWallNotes([]);
     }
-  }, [studentKey, defaultVibes, songLabel, startSec, defaultDur]);
+
+    return () => {
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+    };
+  }, [studentKey, songLabel, startSec, defaultDur]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -496,7 +540,55 @@ export default function StudentProfile({
     }
   };
 
-  const handleAvatarTap = () => {
+  // Burst of small red/pink hearts when liking a profile
+  const spawnHeartBurst = () => {
+    const el = likeBtnRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx0 = rect.left + rect.width / 2;
+    const cy0 = rect.top + rect.height / 2;
+    const hearts = ['❤️', '💖', '💗', '💕', '❤️'];
+
+    for (let i = 0; i < 14; i++) {
+      const p = document.createElement('span');
+      p.className = 'sp-particle';
+      p.textContent = hearts[i % hearts.length];
+      p.style.left = `${cx0}px`;
+      p.style.top = `${cy0}px`;
+      p.style.fontSize = `${14 + Math.random() * 8}px`;
+      document.body.appendChild(p);
+
+      const angle = (i / 14) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+      const dist = 42 + Math.random() * 68;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist - 18;
+      const rot = (Math.random() - 0.5) * 50;
+
+      p.animate(
+        [
+          { transform: 'translate(-50%,-50%) scale(0.35) rotate(0deg)', opacity: 1 },
+          {
+            transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(1.15) rotate(${rot}deg)`,
+            opacity: 0,
+          },
+        ],
+        { duration: 750 + Math.random() * 280, easing: 'cubic-bezier(.16,.84,.44,1)' }
+      ).onfinish = () => p.remove();
+    }
+  };
+
+  const handleLikeButtonClick = () => {
+    if (!currentUser) return;
+    const nextLiked = !isLiked;
+    setLikePopping(true);
+    window.setTimeout(() => setLikePopping(false), 280);
+    if (nextLiked) {
+      spawnHeartBurst();
+    }
+    onToggleLike?.(person.id, false);
+  };
+
+  const triggerSingleAvatarTap = () => {
     const av = avatarRef.current;
     if (av) {
       for (let i = 0; i < 12; i++) {
@@ -521,6 +613,36 @@ export default function StudentProfile({
     if (photoUrl && !imgFailed) {
       setPfpOpen(true);
     }
+  };
+
+  // Single-tap opens photo/sparkles; double-tap pops big Instagram heart & likes profile (logged-in users)
+  const handleAvatarTap = () => {
+    const now = Date.now();
+    if (now - lastAvatarTapRef.current < 280) {
+      if (singleTapTimerRef.current) {
+        clearTimeout(singleTapTimerRef.current);
+        singleTapTimerRef.current = null;
+      }
+      lastAvatarTapRef.current = 0;
+
+      if (currentUser) {
+        setBigHeartKey((k) => k + 1);
+        setLikePopping(true);
+        window.setTimeout(() => setLikePopping(false), 280);
+        spawnHeartBurst();
+        if (!isLiked) {
+          onToggleLike?.(person.id, true);
+        }
+      }
+      return;
+    }
+
+    lastAvatarTapRef.current = now;
+    if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+    singleTapTimerRef.current = window.setTimeout(() => {
+      singleTapTimerRef.current = null;
+      triggerSingleAvatarTap();
+    }, 260);
   };
 
   const handleVibeClick = (e, key, emoji) => {
@@ -553,15 +675,16 @@ export default function StudentProfile({
       ).onfinish = () => p.remove();
     }
 
+    // Cycle personalized message for this vibe emoji
+    const list = vibeMessagesMap[key] || ['Sending you good vibes ✨'];
+    const stepIdx = vibeStepRef.current[key] || 0;
+    setVibeMessage(list[stepIdx % list.length]);
+    vibeStepRef.current[key] = stepIdx + 1;
+    setVibeMsgKey((k) => k + 1);
+
     setPoppedKey(key);
     window.setTimeout(() => setPoppedKey(null), 260);
-    setVibes((prev) => {
-      const next = { ...prev, [key]: (prev[key] || 0) + 1 };
-      try {
-        localStorage.setItem(`jnv-vibes-${studentKey}`, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    onSendVibe?.(person.id, key);
   };
 
   const handleSelectComposerMode = (mode) => {
@@ -902,13 +1025,19 @@ export default function StudentProfile({
             className="sp-av"
             role="button"
             tabIndex={0}
-            title={photoUrl && !imgFailed ? 'Tap to view photo ✨' : 'Tap for sparkles ✨'}
-            aria-label={`Tap to interact with ${fullName}'s avatar`}
+            title={
+              currentUser
+                ? 'Tap to view photo · Double-tap to like ❤️'
+                : photoUrl && !imgFailed
+                  ? 'Tap to view photo ✨'
+                  : 'Tap for sparkles ✨'
+            }
+            aria-label={`Tap or double-tap ${fullName}'s avatar`}
             onClick={handleAvatarTap}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                handleAvatarTap();
+                triggerSingleAvatarTap();
               }
             }}
           >
@@ -923,28 +1052,74 @@ export default function StudentProfile({
                 <img src={photoUrl} alt={fullName} onError={() => setImgFailed(true)} />
               )}
             </div>
+
+            {/* Big Instagram-style heart pop on double-tap */}
+            {bigHeartKey > 0 && (
+              <div key={bigHeartKey} className="sp-big-heart" aria-hidden="true">
+                <svg width="72" height="72" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+              </div>
+            )}
+
             <div className="sp-hb">🤍</div>
           </div>
 
           <p className="sp-kick">{kicker}</p>
           <h1>{fullName}</h1>
 
-          {insta && (
-            <a className="sp-ig" href={insta.url} target="_blank" rel="noopener noreferrer">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <rect x="3" y="3" width="18" height="18" rx="5" />
-                <circle cx="12" cy="12" r="4" />
-                <circle cx="17.5" cy="6.5" r=".7" fill="currentColor" />
-              </svg>
-              {insta.handle}
-            </a>
+          {(insta || currentUser) && (
+            <div className="sp-hero-actions">
+              {insta && (
+                <a className="sp-ig" href={insta.url} target="_blank" rel="noopener noreferrer">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="5" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="17.5" cy="6.5" r=".7" fill="currentColor" />
+                  </svg>
+                  {insta.handle}
+                </a>
+              )}
+
+              {currentUser && (
+                <button
+                  ref={likeBtnRef}
+                  type="button"
+                  className={`sp-like-btn ${isLiked ? 'liked' : ''} ${likePopping ? 'pop' : ''}`}
+                  onClick={handleLikeButtonClick}
+                  aria-pressed={isLiked}
+                  aria-label={isLiked ? `Unlike ${fullName}'s profile` : `Like ${fullName}'s profile`}
+                >
+                  {isLiked ? (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                    </svg>
+                  )}
+                  <span>{likeCount}</span>
+                </button>
+              )}
+            </div>
           )}
 
           <p className="sp-cue">scroll ↓</p>
@@ -1418,7 +1593,7 @@ export default function StudentProfile({
           </section>
         )}
 
-        {/* Yearbook Wall Emoji Reactions */}
+        {/* Yearbook Wall Emoji Reactions (Real Supabase counts + dynamic messages) */}
         <section className="rv">
           <div className="sp-cosmic-card sp-vibes-card">
             <div className="sp-vibes-kick">{nextSecNum()} // YEARBOOK WALL</div>
@@ -1439,10 +1614,15 @@ export default function StudentProfile({
                   onClick={(e) => handleVibeClick(e, btn.k, btn.em)}
                 >
                   <span className="sp-vibe-em">{btn.em}</span>
-                  <span className="sp-vibe-num">{vibes[btn.k]}</span>
+                  <span className="sp-vibe-num">{vibeCounts[btn.k] || 0}</span>
                 </button>
               ))}
             </div>
+            {vibeMessage && (
+              <p key={vibeMsgKey} className="sp-vibe-msg">
+                {vibeMessage}
+              </p>
+            )}
           </div>
         </section>
 
