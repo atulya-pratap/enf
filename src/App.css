@@ -344,3 +344,86 @@ button{font:inherit;color:inherit;cursor:pointer}
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
 }
+
+/* ---------- Teachers Section in #people & Login Role Switch ---------- */
+.people-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -12px 0 26px;
+}
+
+.people-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.people-group-head h3 {
+  margin: 0;
+  font: 800 clamp(1.35rem, 5.5vw, 1.8rem)/1.1 var(--sans);
+  letter-spacing: -0.03em;
+}
+
+.mentor-section-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 99px;
+  background: var(--yellow);
+  color: #141a3c;
+  font: 800 0.72rem/1 var(--sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.id.teacher-id {
+  border: 2px solid rgba(255, 225, 77, 0.55);
+  box-shadow: 0 12px 28px -14px rgba(255, 225, 77, 0.45);
+}
+
+.mentor-tag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: rgba(13, 17, 36, 0.78);
+  border: 1px solid rgba(255, 225, 77, 0.65);
+  color: #ffe14d;
+  font: 700 0.68rem/1 var(--sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.role-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.role-tab {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--bg2);
+  color: var(--ink);
+  font: 700 0.88rem/1 var(--sans);
+  box-shadow: 2px 2px 0 var(--ink);
+  transition: transform 0.15s, background 0.15s;
+}
+
+.role-tab.on {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
+.role-tab:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
