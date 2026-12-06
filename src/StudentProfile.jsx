@@ -120,11 +120,14 @@ export default function StudentProfile({
   isLiked = false,
   vibeCounts = { heart: 0, sparkle: 0, rocket: 0, noodle: 0 },
   nicknames = [],
+  notes = [],
   submissions = [],
   onToggleLike,
   onSendVibe,
   onAddNickname,
   onDeleteNickname,
+  onAddNote,
+  onDeleteNote,
   onToggleTheme,
   onOpenMyProfile,
   onOpenVault,
@@ -168,9 +171,8 @@ export default function StudentProfile({
   const [composerMode, setComposerMode] = useState(null);
   const [nicknameInput, setNicknameInput] = useState('');
   const [savingNickname, setSavingNickname] = useState(false);
+  const [savingNote, setSavingNote] = useState(false);
   const [composerFeedback, setComposerFeedback] = useState(null);
-
-  const [wallNotes, setWallNotes] = useState([]);
   const [noteText, setNoteText] = useState('');
 
   // Dynamic YouTube link & timestamp from Supabase columns (yt_link, yt_time)
@@ -230,6 +232,12 @@ export default function StudentProfile({
     [nicknames, person.id]
   );
 
+  // All public classmate notes written on this student's wall
+  const studentNotes = useMemo(
+    () => notes.filter((n) => String(n.target_student_id) === String(person.id)),
+    [notes, person.id]
+  );
+
   useEffect(() => {
     if (!document.querySelector(`link[href="${PROFILE_FONTS}"]`)) {
       const l = document.createElement('link');
@@ -279,13 +287,6 @@ export default function StudentProfile({
     setNoteText('');
     pendingPlayRef.current = false;
     startedOnceRef.current = false;
-
-    try {
-      const savedNotes = JSON.parse(localStorage.getItem(`jnv-wall-notes-${studentKey}`) || '[]');
-      setWallNotes(Array.isArray(savedNotes) ? savedNotes : []);
-    } catch {
-      setWallNotes([]);
-    }
 
     return () => {
       if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
@@ -392,7 +393,7 @@ export default function StudentProfile({
     );
     nodes.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [studentKey, studentWorks.length, studentNicknames.length]);
+  }, [studentKey, studentWorks.length, studentNicknames.length, studentNotes.length]);
 
   const dreamText = clean(person.future_goal) || 'Making my mark in the world';
   useEffect(() => {
@@ -720,31 +721,25 @@ export default function StudentProfile({
     }
   };
 
-  const handleAddNote = (e) => {
+  const handleAddNote = async (e) => {
     e.preventDefault();
-    if (!currentUser || !noteText.trim()) return;
-    const entry = {
-      id: Date.now(),
-      authorId: currentUser.id,
-      author: currentUser.name,
-      emoji: currentUser.qt_emoji || '✨',
-      text: noteText.trim(),
-    };
-    const updated = [entry, ...wallNotes];
-    setWallNotes(updated);
-    setNoteText('');
-    setComposerFeedback({ type: 'ok', text: 'Note posted to wall! ✨' });
-    try {
-      localStorage.setItem(`jnv-wall-notes-${studentKey}`, JSON.stringify(updated));
-    } catch {}
-  };
+    const trimmed = noteText.trim();
+    if (!currentUser || !trimmed || savingNote) return;
 
-  const handleDeleteNote = (noteId) => {
-    const updated = wallNotes.filter((n) => n.id !== noteId);
-    setWallNotes(updated);
+    setSavingNote(true);
+    setComposerFeedback(null);
     try {
-      localStorage.setItem(`jnv-wall-notes-${studentKey}`, JSON.stringify(updated));
-    } catch {}
+      await onAddNote?.(person.id, trimmed);
+      setNoteText('');
+      setComposerFeedback({ type: 'ok', text: 'Note posted to wall! ✨' });
+    } catch (err) {
+      setComposerFeedback({
+        type: 'err',
+        text: err?.message || 'Could not post note.',
+      });
+    } finally {
+      setSavingNote(false);
+    }
   };
 
   const fullName = clean(person.name) || 'Navodayan';
@@ -1637,7 +1632,7 @@ export default function StudentProfile({
           </section>
         )}
 
-        {/* Exclusive Classmate Notes Wall */}
+        {/* Public Classmate Notes Wall (Stored in Supabase so everyone can see) */}
         <section className="rv">
           <h2>
             <b>{nextSecNum()}</b>Classmate Notes
@@ -1726,9 +1721,9 @@ export default function StudentProfile({
                   <button
                     type="submit"
                     className="sp-pill-btn sp-post-btn"
-                    disabled={!noteText.trim()}
+                    disabled={savingNote || !noteText.trim()}
                   >
-                    Post Note
+                    {savingNote ? 'Posting…' : 'Post Note'}
                   </button>
                 </form>
               )}
@@ -1795,32 +1790,39 @@ export default function StudentProfile({
             </div>
           )}
 
-          {wallNotes.map((n) => (
-            <div className="sp-card" key={n.id} style={{ marginTop: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="sp-lb" style={{ marginBottom: 4 }}>
-                  {n.emoji} {n.author}
-                </span>
-                {currentUser && String(currentUser.id) === String(n.authorId) && (
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteNote(n.id)}
-                    aria-label="Delete your note"
-                    style={{
-                      background: 'none',
-                      border: 0,
-                      color: 'var(--mut)',
-                      cursor: 'pointer',
-                      fontSize: 12,
-                    }}
-                  >
-                    Delete
-                  </button>
-                )}
+          {studentNotes.map((n) => {
+            const canDelete =
+              currentUser &&
+              (String(currentUser.id) === String(n.authorId) ||
+                String(currentUser.id) === String(person.id) ||
+                isAdmin);
+            return (
+              <div className="sp-card" key={n.id} style={{ marginTop: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="sp-lb" style={{ marginBottom: 4 }}>
+                    {n.emoji} {n.author}
+                  </span>
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteNote?.(n.id)}
+                      aria-label="Delete note"
+                      style={{
+                        background: 'none',
+                        border: 0,
+                        color: 'var(--mut)',
+                        cursor: 'pointer',
+                        fontSize: 12,
+                      }}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+                <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{n.text}</p>
               </div>
-              <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{n.text}</p>
-            </div>
-          ))}
+            );
+          })}
         </section>
 
         {/* Footer */}
