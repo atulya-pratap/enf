@@ -305,6 +305,7 @@ export default function App() {
   const [activityLogs, setActivityLogs] = useState([]);
   const [confessionsData, setConfessionsData] = useState([]);
   const [nicknamesData, setNicknamesData] = useState([]);
+  const [profileNotesData, setProfileNotesData] = useState([]);
   const [profileLikesData, setProfileLikesData] = useState([]);
   const [profileVibesData, setProfileVibesData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -372,13 +373,14 @@ export default function App() {
     [currentUserId]
   );
 
-  // Hash router: #profile/<id>, #login, #vault, #vault/<tab>, #people, or #top
+  // Hash router: #profile/<id>, #login, #vault, #vault/<tab>, #people, #all-stories, #all-photos, #all-creative, or #top
   const readHash = () => window.location.hash.replace(/^#\/?/, '');
   const [hash, setHash] = useState(readHash);
   useEffect(() => {
     const f = () => {
       setHash(readHash());
       setUserMenuOpen(false);
+      setQuery('');
     };
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
@@ -396,11 +398,26 @@ export default function App() {
         ? 'vault'
         : hash === 'people'
           ? 'people'
-          : 'home';
+          : hash === 'all-stories'
+            ? 'all-stories'
+            : hash === 'all-photos'
+              ? 'all-photos'
+              : hash === 'all-creative'
+                ? 'all-creative'
+                : 'home';
 
   useEffect(() => {
     if (page === 'profile') return undefined;
-    if (page === 'people' || page === 'login' || page === 'vault' || !hash || hash === 'top') {
+    if (
+      page === 'people' ||
+      page === 'all-stories' ||
+      page === 'all-photos' ||
+      page === 'all-creative' ||
+      page === 'login' ||
+      page === 'vault' ||
+      !hash ||
+      hash === 'top'
+    ) {
       window.scrollTo({ top: 0 });
       return undefined;
     }
@@ -521,6 +538,26 @@ export default function App() {
     loadNicknames();
   }, [loadNicknames]);
 
+  // Fetch public Classmate Notes from Supabase so everyone can see them
+  const loadProfileNotes = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('profile_notes')
+        .select('id, target_student_id, author_student_id, note_text, created_at')
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        setProfileNotesData(data);
+      }
+    } catch (err) {
+      console.error('Could not load profile notes:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProfileNotes();
+  }, [loadProfileNotes]);
+
   // Fetch activity logs & anonymous confessions ONLY when logged in
   useEffect(() => {
     if (!currentUserId) {
@@ -561,6 +598,23 @@ export default function App() {
     }));
   }, [nicknamesData, peopleData, isAdmin]);
 
+  // Resolve author name & emoji for Classmate Notes
+  const resolvedProfileNotes = useMemo(() => {
+    const byId = new Map(peopleData.map((s) => [String(s.id), stripSecret(s)]));
+    return profileNotesData.map((item) => {
+      const author = byId.get(String(item.author_student_id)) || null;
+      return {
+        id: item.id,
+        target_student_id: item.target_student_id,
+        authorId: item.author_student_id,
+        author: author?.name || `Navodayan #${item.author_student_id}`,
+        emoji: author?.qt_emoji || '✨',
+        text: item.note_text,
+        created_at: item.created_at,
+      };
+    });
+  }, [profileNotesData, peopleData]);
+
   // Resolve each submission's author either from the Supabase join or from the loaded student map
   const resolvedSubmissions = useMemo(() => {
     const byId = new Map(peopleData.map((s) => [String(s.id), stripSecret(s)]));
@@ -598,6 +652,36 @@ export default function App() {
       )
     );
   }, [people, query]);
+
+  const filteredStories = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return storiesList;
+    return storiesList.filter((s) =>
+      [s.title, s.category, s.excerpt, s.content, s.author?.name, s.authorName].some((v) =>
+        String(v || '').toLowerCase().includes(q)
+      )
+    );
+  }, [storiesList, query]);
+
+  const filteredPhotos = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return photosList;
+    return photosList.filter((p) =>
+      [p.excerpt, p.title, p.category, p.author?.name].some((v) =>
+        String(v || '').toLowerCase().includes(q)
+      )
+    );
+  }, [photosList, query]);
+
+  const filteredCreative = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return creativeList;
+    return creativeList.filter((w) =>
+      [w.title, w.category, w.excerpt, w.content, w.author?.name, w.authorName].some((v) =>
+        String(v || '').toLowerCase().includes(q)
+      )
+    );
+  }, [creativeList, query]);
 
   const activeList = returnHash === 'people' && query.trim() ? filtered : people;
   const activeProfileIndex = useMemo(() => {
@@ -763,6 +847,12 @@ export default function App() {
       document.title = `Student Login · ${m.brand}`;
     } else if (page === 'vault') {
       document.title = `Batch Vault · ${m.brand}`;
+    } else if (page === 'all-stories') {
+      document.title = `All Stories · ${m.brand}`;
+    } else if (page === 'all-photos') {
+      document.title = `All Photos · ${m.brand}`;
+    } else if (page === 'all-creative') {
+      document.title = `Creative Work · ${m.brand}`;
     } else {
       document.title = `${m.brand}: JNV Varanasi, Edition 2025-27`;
     }
@@ -1008,6 +1098,54 @@ export default function App() {
     say('Nickname removed');
   };
 
+  const handleCreateProfileNote = async (targetStudentId, rawNoteText) => {
+    if (!currentUser) {
+      throw new Error('Please log in first.');
+    }
+    const cleanText = String(rawNoteText || '').trim();
+    if (!cleanText) return;
+
+    const rowToInsert = {
+      target_student_id: String(targetStudentId),
+      author_student_id: String(currentUser.id),
+      note_text: cleanText,
+    };
+
+    const { data, error } = await supabase
+      .from('profile_notes')
+      .insert([rowToInsert])
+      .select('id, target_student_id, author_student_id, note_text, created_at')
+      .single();
+
+    if (error) {
+      console.error('Supabase profile note insert error:', error);
+      throw new Error(error.message || 'Could not post note.');
+    }
+
+    if (data) {
+      setProfileNotesData((prev) => [data, ...prev]);
+    } else {
+      await loadProfileNotes();
+    }
+
+    trackActivity('note_added', {
+      targetStudentId,
+      meta: { length: cleanText.length },
+    });
+    say('Note posted to wall! ✨');
+  };
+
+  const handleDeleteProfileNote = async (noteId) => {
+    if (!currentUser) return;
+    const { error } = await supabase.from('profile_notes').delete().eq('id', noteId);
+    if (error) {
+      say(`Could not delete note: ${error.message}`);
+      return;
+    }
+    setProfileNotesData((prev) => prev.filter((n) => String(n.id) !== String(noteId)));
+    say('Note deleted');
+  };
+
   const handleToggleProfileLike = async (targetStudentId, forceLikeOnly = false) => {
     if (!currentUser) return;
     const targetId = String(targetStudentId);
@@ -1163,6 +1301,23 @@ export default function App() {
     setReaderItem({ type: 'photo', ...photo });
   };
 
+  const openCreative = (w) => (e) => {
+    e.preventDefault();
+    if (!currentUser) {
+      trackActivity('locked_content_attempt', {
+        targetStudentId: w.student_id || null,
+        meta: { type: 'creative', item_id: w.id, title: w.title },
+      });
+      say('Log in to read full creative works 🔒');
+      return;
+    }
+    trackActivity('creative_read', {
+      targetStudentId: w.student_id || null,
+      meta: { item_id: w.id, title: w.title, category: w.category },
+    });
+    setReaderItem({ type: 'story', ...w });
+  };
+
   // Full-screen Cosmic Student Profile Page
   if (page === 'profile' && activePerson) {
     return (
@@ -1177,11 +1332,14 @@ export default function App() {
         isLiked={activeLikeStats.liked}
         vibeCounts={activeVibeCounts}
         nicknames={resolvedNicknames}
+        notes={resolvedProfileNotes}
         submissions={resolvedSubmissions}
         onToggleLike={handleToggleProfileLike}
         onSendVibe={handleSendProfileVibe}
         onAddNickname={handleCreateNickname}
         onDeleteNickname={handleDeleteNickname}
+        onAddNote={handleCreateProfileNote}
+        onDeleteNote={handleDeleteProfileNote}
         onTrackActivity={trackActivity}
         onToggleTheme={toggleTheme}
         onOpenMyProfile={() => currentUser && openProfile(currentUser, 'my_profile_menu')}
@@ -1454,6 +1612,202 @@ export default function App() {
             </div>
           )}
         </main>
+      ) : page === 'all-stories' ? (
+        <main className="wrap page">
+          <a href="#stories" className="btn small">← Back to magazine</a>
+          <p className="note">{`${storiesList.length} stories from the batch`}</p>
+          <h2>Stories</h2>
+          <p className="sub">
+            Every essay and memory from between the bells.
+            {!currentUser && ' (Log in to read full stories)'}
+          </p>
+          <input
+            type="search"
+            className="search-bar"
+            placeholder="Search stories by title, category, or writer…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search stories"
+          />
+          {filteredStories.length === 0 ? (
+            <p className="sub">No stories matched "{query}".</p>
+          ) : (
+            <>
+              {filteredStories[0] && (
+                <a className="feature" href="#all-stories" onClick={openStory(filteredStories[0])}>
+                  <div className={`ph ${filteredStories[0].color_class || 'c6'}`}>
+                    {filteredStories[0].image_url && (
+                      <img src={sized(filteredStories[0].image_url, 800)} alt="" loading="lazy" onError={hide} />
+                    )}
+                  </div>
+                  <div className="fb">
+                    <span className="chip">
+                      {filteredStories[0].category || 'Story'} {currentUser ? '· Unlocked ✨' : '· 🔒'}
+                    </span>
+                    <h3>{filteredStories[0].title}</h3>
+                    <p>{filteredStories[0].excerpt}</p>
+                    {filteredStories[0].author ? (
+                      <AuthorBadge
+                        author={filteredStories[0].author}
+                        onOpenProfile={(st) => openProfile(st, 'all-stories')}
+                      />
+                    ) : (
+                      <span className="by">{filteredStories[0].authorName}</span>
+                    )}
+                  </div>
+                </a>
+              )}
+
+              {filteredStories.length > 1 && (
+                <div className="minis">
+                  {filteredStories.slice(1).map((s) => (
+                    <a className="mini" key={s.id} href="#all-stories" onClick={openStory(s)}>
+                      <div className={`ph ${s.color_class || 'c2'}`}>
+                        {s.image_url && (
+                          <img src={sized(s.image_url, 300)} alt="" loading="lazy" onError={hide} />
+                        )}
+                      </div>
+                      <div>
+                        <span className="chip">{s.category || 'Story'}</span>
+                        <h3>{s.title}</h3>
+                        {s.author ? (
+                          <AuthorBadge
+                            author={s.author}
+                            compact
+                            onOpenProfile={(st) => openProfile(st, 'all-stories')}
+                          />
+                        ) : (
+                          <span className="by">{s.authorName}</span>
+                        )}
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          <div className="more">
+            <a className="btn solid" href={currentUser ? '#vault/submit' : '#login'}>
+              {currentUser ? '+ Write a Story' : 'Login to Write a Story 🔒'}
+            </a>
+          </div>
+        </main>
+      ) : page === 'all-photos' ? (
+        <main className="wrap page">
+          <a href="#photos" className="btn small">← Back to magazine</a>
+          <p className="note">{`${photosList.length} campus frames`}</p>
+          <h2>Photos</h2>
+          <p className="sub">All campus corners and candid snapshots shared by the batch.</p>
+          <input
+            type="search"
+            className="search-bar"
+            placeholder="Search photos by caption or photographer…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search photos"
+          />
+          {filteredPhotos.length === 0 ? (
+            <p className="sub">No photos matched "{query}".</p>
+          ) : (
+            <div className="snaps">
+              {filteredPhotos.map((p, idx) => {
+                const caption = p.excerpt || p.title || 'campus moment';
+                return (
+                  <a className="snap" key={p.id || `${caption}-${idx}`} href="#all-photos" onClick={openPhoto(p)}>
+                    <div className={`ph ${p.color_class || 'c6'}`}>
+                      {p.image_url && (
+                        <img src={sized(p.image_url, 600)} alt={caption} loading="lazy" onError={hide} />
+                      )}
+                    </div>
+                    <span>{caption}</span>
+                    {p.author && (
+                      <div className="snap-author">
+                        <AuthorBadge
+                          author={p.author}
+                          compact
+                          onOpenProfile={(st) => openProfile(st, 'all-photos')}
+                        />
+                      </div>
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+          )}
+          <div className="more">
+            <a className="btn solid" href={currentUser ? '#vault/submit' : '#login'}>
+              {currentUser ? '+ Share a Campus Photo' : 'Login to Share Photos 🔒'}
+            </a>
+          </div>
+        </main>
+      ) : page === 'all-creative' ? (
+        <main className="wrap page">
+          <a href="#creative" className="btn small">← Back to magazine</a>
+          <p className="note">{`${creativeList.length} works from the margins`}</p>
+          <h2>Creative work</h2>
+          <p className="sub">All poems, paintings, sketches, and prose from our notebooks.</p>
+          <input
+            type="search"
+            className="search-bar"
+            placeholder="Search by title, art type, or creator…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search creative work"
+          />
+          {filteredCreative.length === 0 ? (
+            <p className="sub">No creative works matched "{query}".</p>
+          ) : (
+            <div className="works">
+              {filteredCreative.map((w, idx) => (
+                <a
+                  className="paper work"
+                  key={w.id || `${w.title}-${idx}`}
+                  href="#all-creative"
+                  onClick={openCreative(w)}
+                >
+                  <span className="tab">{w.category || 'Creative'}</span>
+                  {w.image_url ? (
+                    <div className={`ph art has-img ${w.color_class || 'c5'}`}>
+                      <img src={sized(w.image_url, 800)} alt={w.title || ''} loading="lazy" onError={hide} />
+                    </div>
+                  ) : (
+                    w.color_class && <div className={`ph art ${w.color_class}`} />
+                  )}
+                  <h3>{w.title}</h3>
+                  <p>{w.excerpt}</p>
+                  {w.author ? (
+                    <AuthorBadge
+                      author={w.author}
+                      onOpenProfile={(st) => openProfile(st, 'all-creative')}
+                    />
+                  ) : (
+                    <p className="hand">by {w.authorName || 'JNV Student'}</p>
+                  )}
+                </a>
+              ))}
+
+              <div className="submit">
+                <b>Wrote, drew or made something?</b>
+                <span>Publish it directly under your student profile in The Chronicle.</span>
+                <a
+                  className="btn solid small"
+                  href={currentUser ? '#vault/submit' : '#login'}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (currentUser) {
+                      window.location.hash = 'vault/submit';
+                    } else {
+                      say('Log in first so your work links to your profile 🔒');
+                      window.location.hash = 'login';
+                    }
+                  }}
+                >
+                  {currentUser ? 'Publish Your Piece ✨' : 'Login & Send Your Piece'}
+                </a>
+              </div>
+            </div>
+          )}
+        </main>
       ) : (
         <main>
           <section className="hero">
@@ -1557,7 +1911,7 @@ export default function App() {
             </div>
           </section>
 
-          {/* Stories Section (Linked to student profiles) */}
+          {/* Stories Section (Preview + View All button) */}
           <section id="stories" className="sec">
             <div className="wrap">
               <h2>Stories</h2>
@@ -1591,40 +1945,48 @@ export default function App() {
                 </a>
               )}
 
-              <div className="minis">
-                {minis.map((s) => (
-                  <a className="mini" key={s.id} href="#stories" onClick={openStory(s)}>
-                    <div className={`ph ${s.color_class || 'c2'}`}>
-                      {s.image_url && (
-                        <img src={sized(s.image_url, 300)} alt="" loading="lazy" onError={hide} />
-                      )}
-                    </div>
-                    <div>
-                      <span className="chip">{s.category || 'Story'}</span>
-                      <h3>{s.title}</h3>
-                      {s.author ? (
-                        <AuthorBadge
-                          author={s.author}
-                          compact
-                          onOpenProfile={(st) => openProfile(st, 'stories')}
-                        />
-                      ) : (
-                        <span className="by">{s.authorName}</span>
-                      )}
-                    </div>
-                  </a>
-                ))}
+              {minis.length > 0 && (
+                <div className="minis">
+                  {minis.slice(0, 2).map((s) => (
+                    <a className="mini" key={s.id} href="#stories" onClick={openStory(s)}>
+                      <div className={`ph ${s.color_class || 'c2'}`}>
+                        {s.image_url && (
+                          <img src={sized(s.image_url, 300)} alt="" loading="lazy" onError={hide} />
+                        )}
+                      </div>
+                      <div>
+                        <span className="chip">{s.category || 'Story'}</span>
+                        <h3>{s.title}</h3>
+                        {s.author ? (
+                          <AuthorBadge
+                            author={s.author}
+                            compact
+                            onOpenProfile={(st) => openProfile(st, 'stories')}
+                          />
+                        ) : (
+                          <span className="by">{s.authorName}</span>
+                        )}
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
+
+              <div className="more">
+                <a className="btn" href="#all-stories">
+                  View all stories ({storiesList.length})
+                </a>
               </div>
             </div>
           </section>
 
-          {/* Photos Section (Linked to student profiles) */}
+          {/* Photos Section (Preview + View All button) */}
           <section id="photos" className="sec">
             <div className="wrap">
               <h2>Photos</h2>
               <p className="sub">Campus corners and small moments we want to keep.</p>
               <div className="snaps">
-                {photosList.map((p, idx) => {
+                {photosList.slice(0, 5).map((p, idx) => {
                   const caption = p.excerpt || p.title || 'campus moment';
                   return (
                     <a className="snap" key={p.id || `${caption}-${idx}`} href="#photos" onClick={openPhoto(p)}>
@@ -1647,41 +2009,29 @@ export default function App() {
                   );
                 })}
               </div>
-              <div className="more">
-                <a className="btn" href={currentUser ? '#vault/submit' : '#login'}>
-                  {currentUser ? '+ Share a Campus Photo' : 'Login to Share Photos 🔒'}
+              <div className="more" style={{ gap: 12, flexWrap: 'wrap' }}>
+                <a className="btn" href="#all-photos">
+                  View all photos ({photosList.length})
+                </a>
+                <a className="btn solid" href={currentUser ? '#vault/submit' : '#login'}>
+                  {currentUser ? '+ Share a Photo' : 'Login to Share 🔒'}
                 </a>
               </div>
             </div>
           </section>
 
-          {/* Creative Work Section (Linked to student profiles) */}
+          {/* Creative Work Section (Preview + View All button) */}
           <section id="creative" className="sec">
             <div className="wrap">
               <h2>Creative work</h2>
               <p className="sub">Poems, stories and sketches from the margins of our notebooks.</p>
               <div className="works">
-                {creativeList.map((w, idx) => (
+                {creativeList.slice(0, 2).map((w, idx) => (
                   <a
                     className="paper work"
                     key={w.id || `${w.title}-${idx}`}
                     href="#creative"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (!currentUser) {
-                        trackActivity('locked_content_attempt', {
-                          targetStudentId: w.student_id || null,
-                          meta: { type: 'creative', item_id: w.id, title: w.title },
-                        });
-                        say('Log in to read full creative works 🔒');
-                      } else {
-                        trackActivity('creative_read', {
-                          targetStudentId: w.student_id || null,
-                          meta: { item_id: w.id, title: w.title, category: w.category },
-                        });
-                        setReaderItem({ type: 'story', ...w });
-                      }
-                    }}
+                    onClick={openCreative(w)}
                   >
                     <span className="tab">{w.category || 'Creative'}</span>
                     {w.image_url ? (
@@ -1703,6 +2053,12 @@ export default function App() {
                     )}
                   </a>
                 ))}
+
+                <div className="more" style={{ marginTop: 0 }}>
+                  <a className="btn" href="#all-creative">
+                    View all creative work ({creativeList.length})
+                  </a>
+                </div>
 
                 <div className="submit">
                   <b>Wrote, drew or made something?</b>
