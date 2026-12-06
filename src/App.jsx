@@ -66,16 +66,19 @@ const siteData = {
     { id: '4', name: 'Aarav K.', class: 'XII', section: 'B', house: 'Udaygiri', roll_no: 4, quote: 'evening games captain' },
   ],
   teachersFallback: [
-    { id: '1', name: 'Sameer Mishra', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Making complex concepts feel effortless.' },
-    { id: '2', name: 'Satyendra', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Teaching with clarity, values, and heart.' },
-    { id: '3', name: 'Raju Kumar Patel', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Discipline, dedication, and timeless JNV memories.' },
-    { id: '4', name: 'Waseem Sir', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Never giving up on a single student’s dream.' },
+    { id: '1', name: 'Sameer Mishra', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', instagram: 'sameermishraji.1112', bio: 'Making complex concepts feel effortless.' },
+    { id: '2', name: 'Satyendra', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', instagram: 'satyendra.1801', bio: 'Teaching with clarity, values, and heart.' },
+    { id: '3', name: 'Raju Kumar Patel', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', instagram: 'rajukumarpatel62', bio: 'Discipline, dedication, and timeless JNV memories.' },
+    { id: '4', name: 'Waseem Sir', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', instagram: 'wasim_786_10', bio: 'Never giving up on a single student’s dream.' },
     { id: '5', name: 'Dinesh Kumar Yadav', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Guiding minds with steadiness and wisdom.' },
     { id: '6', name: 'Pooja Pal', designation: 'Faculty · JNV Varanasi', subject: 'Faculty Mentor', bio: 'Inspiring confidence and curiosity every day.' },
     { id: '7', name: 'Mahesh Tiwari', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Rooted in values, focused on excellence.' },
     { id: '8', name: 'Ajay', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'High energy, unforgettable classes, and pure JNV spirit.', signature_dialogue: 'Amplitude!' },
     { id: '9', name: 'T. Singh', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Precision, focus, and unwavering guidance.' },
     { id: '10', name: 'Arvind Yadav', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Nurturing potential and character at JNV.' },
+    { id: '11', name: 'Harshvardhan Sir', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', instagram: 'hss_hv', bio: 'Making every concept simple, logical, and unforgettable.' },
+    { id: '12', name: 'Manish Sir', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Dedicated mentorship that stays with you long after school.' },
+    { id: '13', name: 'Sanjay Mishra Sir', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Inspiring discipline, curiosity, and pride in being a Navodayan.' },
   ],
   storiesFallback: [
     {
@@ -349,7 +352,7 @@ export default function App() {
   const [profileVibesData, setProfileVibesData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
-  const [peopleTab, setPeopleTab] = useState('all'); // 'all' | 'teachers' | 'students'
+  const [peopleTab, setPeopleTab] = useState('students'); // 'students' (default) | 'all' | 'teachers'
   const [toast, setToast] = useState('');
   const [toastOn, setToastOn] = useState(false);
   const [returnHash, setReturnHash] = useState('people');
@@ -426,9 +429,13 @@ export default function App() {
   const [hash, setHash] = useState(readHash);
   useEffect(() => {
     const f = () => {
-      setHash(readHash());
+      const next = readHash();
+      setHash(next);
       setUserMenuOpen(false);
       setQuery('');
+      if (next === 'people') {
+        setPeopleTab('students');
+      }
     };
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
@@ -672,7 +679,7 @@ export default function App() {
     }));
   }, [nicknamesData, peopleData, teachersData, isAdmin]);
 
-  // Resolve author name & emoji for Classmate Notes & Teacher Tarifs (supports both students and teachers)
+  // Resolve author name & emoji for Classmate Notes & Teacher Tarifs
   const resolvedProfileNotes = useMemo(() => {
     const byId = new Map();
     peopleData.forEach((s) => byId.set(String(s.id), stripSecret(s)));
@@ -738,11 +745,24 @@ export default function App() {
     const q = query.trim().toLowerCase();
     if (!q) return teachers;
     return teachers.filter((t) =>
-      [t.name, t.subject, t.designation, t.house, t.signature_dialogue, t.bio].some((v) =>
+      [t.name, t.subject, t.designation, t.house, t.signature_dialogue, t.bio, t.about_brief].some((v) =>
         String(v || '').toLowerCase().includes(q)
       )
     );
   }, [teachers, query]);
+
+  // Combined alphabetical list of all teachers + students for the "All" tab
+  const allPeopleAlphabetical = useMemo(() => {
+    const combined = [
+      ...filteredTeachers.map((t) => ({ ...t, _kind: 'teacher' })),
+      ...filtered.map((s) => ({ ...s, _kind: 'student' })),
+    ];
+    return combined.sort((a, b) =>
+      String(a?.name || '').trim().localeCompare(String(b?.name || '').trim(), undefined, {
+        sensitivity: 'base',
+      })
+    );
+  }, [filteredTeachers, filtered]);
 
   const filteredStories = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1860,20 +1880,35 @@ export default function App() {
         <main className="wrap page">
           <a href="#top" className="btn small">← Back to magazine</a>
           <p className="note">
-            {loading ? 'our mentors & batchmates' : `${teachers.length} mentors · ${people.length} students`}
+            {loading
+              ? 'our batch & mentors'
+              : peopleTab === 'teachers'
+                ? `${teachers.length} guiding mentors`
+                : peopleTab === 'all'
+                  ? `${teachers.length + people.length} people, A to Z`
+                  : `${people.length} faces, A to Z`}
           </p>
           <h2>People</h2>
-          <p className="sub">Our guiding teachers and everyone who made these years. Tap any card to open their full profile.</p>
+          <p className="sub">Everyone who made these years. Tap any picture to open their full profile.</p>
           <input
             type="search"
             className="search-bar"
-            placeholder="Search teachers or students by name, subject, roll no, or house…"
+            placeholder="Search by name, subject, roll number, house or class…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search teachers and students"
+            aria-label="Search people"
           />
 
           <div className="people-filter-bar" role="tablist" aria-label="Filter people">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={peopleTab === 'students'}
+              className={`hpill ${peopleTab === 'students' ? 'on' : ''}`}
+              onClick={() => setPeopleTab('students')}
+            >
+              🎓 Students ({people.length})
+            </button>
             <button
               type="button"
               role="tab"
@@ -1892,69 +1927,62 @@ export default function App() {
             >
               👩‍🏫 Teachers ({teachers.length})
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={peopleTab === 'students'}
-              className={`hpill ${peopleTab === 'students' ? 'on' : ''}`}
-              onClick={() => setPeopleTab('students')}
-            >
-              🎓 Students ({people.length})
-            </button>
           </div>
 
           {loading ? (
             <div className="people"><Skeletons n={6} /></div>
+          ) : peopleTab === 'students' ? (
+            filtered.length === 0 ? (
+              <p className="sub">No student matched "{query}". Try a first name or roll number.</p>
+            ) : (
+              <div className="people">
+                {filtered.map((p, i) => (
+                  <StudentCard
+                    key={p.id || `${p.name}-${i}`}
+                    person={p}
+                    index={i}
+                    onSelect={(student) => openProfile(student, 'people')}
+                  />
+                ))}
+              </div>
+            )
+          ) : peopleTab === 'teachers' ? (
+            filteredTeachers.length === 0 ? (
+              <p className="sub">No teacher matched "{query}".</p>
+            ) : (
+              <div className="people">
+                {filteredTeachers.map((t, i) => (
+                  <TeacherCard
+                    key={t.id || `${t.name}-${i}`}
+                    teacher={t}
+                    index={i}
+                    onSelect={(mentor) => openTeacherProfile(mentor, 'people')}
+                  />
+                ))}
+              </div>
+            )
+          ) : allPeopleAlphabetical.length === 0 ? (
+            <p className="sub">No one matched "{query}".</p>
           ) : (
-            <>
-              {(peopleTab === 'all' || peopleTab === 'teachers') && (
-                <section className="people-group">
-                  <div className="people-group-head">
-                    <span className="mentor-section-pill">★ Guiding Lights</span>
-                    <h3>Teachers &amp; Mentors ({filteredTeachers.length})</h3>
-                  </div>
-
-                  {filteredTeachers.length === 0 ? (
-                    <p className="sub">No teacher matched "{query}".</p>
-                  ) : (
-                    <div className="people">
-                      {filteredTeachers.map((t, i) => (
-                        <TeacherCard
-                          key={t.id || `${t.name}-${i}`}
-                          teacher={t}
-                          index={i}
-                          onSelect={(mentor) => openTeacherProfile(mentor, 'people')}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </section>
+            <div className="people">
+              {allPeopleAlphabetical.map((item, i) =>
+                item._kind === 'teacher' ? (
+                  <TeacherCard
+                    key={`teacher-${item.id || `${item.name}-${i}`}`}
+                    teacher={item}
+                    index={i}
+                    onSelect={(mentor) => openTeacherProfile(mentor, 'people')}
+                  />
+                ) : (
+                  <StudentCard
+                    key={`student-${item.id || `${item.name}-${i}`}`}
+                    person={item}
+                    index={i}
+                    onSelect={(student) => openProfile(student, 'people')}
+                  />
+                )
               )}
-
-              {(peopleTab === 'all' || peopleTab === 'students') && (
-                <section className="people-group" style={{ marginTop: peopleTab === 'all' ? 46 : 0 }}>
-                  <div className="people-group-head">
-                    <span className="chip">Batch 2025–27</span>
-                    <h3>Students ({filtered.length})</h3>
-                  </div>
-
-                  {filtered.length === 0 ? (
-                    <p className="sub">No student matched "{query}". Try a first name or roll number.</p>
-                  ) : (
-                    <div className="people">
-                      {filtered.map((p, i) => (
-                        <StudentCard
-                          key={p.id || `${p.name}-${i}`}
-                          person={p}
-                          index={i}
-                          onSelect={(student) => openProfile(student, 'people')}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              )}
-            </>
+            </div>
           )}
         </main>
       ) : page === 'all-stories' ? (
@@ -2260,7 +2288,7 @@ export default function App() {
               </div>
               <div className="more">
                 <a className="btn" href="#people">
-                  View all people{loading ? '' : ` (${teachers.length} teachers · ${people.length} students)`}
+                  View all people
                 </a>
               </div>
             </div>
