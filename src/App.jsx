@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import StudentProfile from './StudentProfile.jsx';
+import TeacherProfile from './TeacherProfile.jsx';
 import LoginPage from './LoginPage.jsx';
 import ExclusiveVault from './ExclusiveVault.jsx';
 import './App.css';
@@ -33,7 +34,7 @@ const siteData = {
   },
   contents: [
     { p: '02', t: 'A note from us', to: 'note' },
-    { p: '04', t: 'People of the batch', to: 'people-preview' },
+    { p: '04', t: 'People & Mentors of the batch', to: 'people-preview' },
     { p: '08', t: 'Stories between the bells', to: 'stories' },
     { p: '12', t: 'Campus in frames', to: 'photos' },
     { p: '16', t: 'Creative margins', to: 'creative' },
@@ -63,6 +64,18 @@ const siteData = {
     { id: '2', name: 'Rahul M.', class: 'XII', section: 'A', house: 'Nilgiri', roll_no: 2, quote: 'mess duty survivor' },
     { id: '3', name: 'Priya V.', class: 'XII', section: 'B', house: 'Shivalik', roll_no: 3, quote: 'midnight study circle' },
     { id: '4', name: 'Aarav K.', class: 'XII', section: 'B', house: 'Udaygiri', roll_no: 4, quote: 'evening games captain' },
+  ],
+  teachersFallback: [
+    { id: '1', name: 'Sameer Mishra', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Making complex concepts feel effortless.' },
+    { id: '2', name: 'Satyendra', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Teaching with clarity, values, and heart.' },
+    { id: '3', name: 'Raju Kumar Patel', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Discipline, dedication, and timeless JNV memories.' },
+    { id: '4', name: 'Waseem Sir', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Never giving up on a single student’s dream.' },
+    { id: '5', name: 'Dinesh Kumar Yadav', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Guiding minds with steadiness and wisdom.' },
+    { id: '6', name: 'Pooja Pal', designation: 'Faculty · JNV Varanasi', subject: 'Faculty Mentor', bio: 'Inspiring confidence and curiosity every day.' },
+    { id: '7', name: 'Mahesh Tiwari', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Rooted in values, focused on excellence.' },
+    { id: '8', name: 'Ajay', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'High energy, unforgettable classes, and pure JNV spirit.', signature_dialogue: 'Amplitude!' },
+    { id: '9', name: 'T. Singh', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Precision, focus, and unwavering guidance.' },
+    { id: '10', name: 'Arvind Yadav', designation: 'Faculty · JNV Varanasi', subject: 'Senior Mentor', bio: 'Nurturing potential and character at JNV.' },
   ],
   storiesFallback: [
     {
@@ -137,6 +150,7 @@ const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stor
 const ADMIN_STUDENT_ID = '';
 
 const SESSION_KEY = 'chronicle_student_session_id';
+const SESSION_ROLE_KEY = 'chronicle_session_role';
 const DEVICE_ID_KEY = 'chronicle_device_id';
 const TAB_SESSION_KEY = 'chronicle_tab_session_id';
 
@@ -208,9 +222,9 @@ const getHouseClass = (house) => {
 
 const getStudentSlug = (p) => String(p?.id ?? p?.name ?? '').trim();
 
-const stripSecret = (student) => {
-  if (!student) return null;
-  const { password: _pw, ...safe } = student;
+const stripSecret = (record) => {
+  if (!record) return null;
+  const { password: _pw, ...safe } = record;
   return safe;
 };
 
@@ -259,6 +273,30 @@ function StudentCard({ person, index, onSelect }) {
   );
 }
 
+function TeacherCard({ teacher, index, onSelect }) {
+  const sub =
+    [teacher.subject, teacher.designation].filter(Boolean).join(' · ') || 'Faculty · JNV Varanasi';
+  const slug = encodeURIComponent(getStudentSlug(teacher));
+  return (
+    <a
+      className="id teacher-id"
+      href={`#teacher/${slug}`}
+      onClick={(e) => {
+        e.preventDefault();
+        onSelect(teacher);
+      }}
+    >
+      <span className="mentor-tag">★ Mentor</span>
+      <div className={`ph ${badgeColors[(index + 4) % badgeColors.length]}`}>
+        <Photo person={teacher} w={400} />
+      </div>
+      <strong>{teacher.name}</strong>
+      <small>{sub}</small>
+      <em>{teacher.bio || 'Guiding Batch 2025–27'}</em>
+    </a>
+  );
+}
+
 function AuthorBadge({ author, onOpenProfile, compact = false }) {
   const [bad, setBad] = useState(false);
   if (!author) return null;
@@ -301,6 +339,7 @@ const Skeletons = ({ n }) =>
 export default function App() {
   const m = siteData.meta;
   const [peopleData, setPeopleData] = useState([]);
+  const [teachersData, setTeachersData] = useState([]);
   const [submissionsData, setSubmissionsData] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
   const [confessionsData, setConfessionsData] = useState([]);
@@ -310,12 +349,16 @@ export default function App() {
   const [profileVibesData, setProfileVibesData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  const [peopleTab, setPeopleTab] = useState('all'); // 'all' | 'teachers' | 'students'
   const [toast, setToast] = useState('');
   const [toastOn, setToastOn] = useState(false);
   const [returnHash, setReturnHash] = useState('people');
 
   const [currentUserId, setCurrentUserId] = useState(() => {
     try { return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; }
+  });
+  const [currentUserRole, setCurrentUserRole] = useState(() => {
+    try { return localStorage.getItem(SESSION_ROLE_KEY) || 'student'; } catch { return 'student'; }
   });
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [topPfpBad, setTopPfpBad] = useState(false);
@@ -362,6 +405,11 @@ export default function App() {
             meta: {
               session_id: sessionIdRef.current,
               device_id: deviceIdRef.current,
+              viewer_role: currentUserRole,
+              ...(rawViewer && !Number.isFinite(Number(rawViewer)) ? { viewer_actor_id: String(rawViewer) } : {}),
+              ...(targetStudentId && !Number.isFinite(Number(targetStudentId))
+                ? { target_actor_id: String(targetStudentId) }
+                : {}),
               ...meta,
             },
           },
@@ -370,10 +418,10 @@ export default function App() {
         // Never interrupt user experience if analytics fails
       }
     },
-    [currentUserId]
+    [currentUserId, currentUserRole]
   );
 
-  // Hash router: #profile/<id>, #login, #vault, #vault/<tab>, #people, #all-stories, #all-photos, #all-creative, or #top
+  // Hash router
   const readHash = () => window.location.hash.replace(/^#\/?/, '');
   const [hash, setHash] = useState(readHash);
   useEffect(() => {
@@ -387,27 +435,31 @@ export default function App() {
   }, []);
 
   const isProfile = hash.startsWith('profile/');
+  const isTeacherProfile = hash.startsWith('teacher/');
   const isVault = hash === 'vault' || hash.startsWith('vault/');
   const vaultTab = hash.startsWith('vault/') ? hash.slice('vault/'.length) : 'confessions';
   const profileSlug = isProfile ? decodeURIComponent(hash.slice('profile/'.length)) : null;
+  const teacherSlug = isTeacherProfile ? decodeURIComponent(hash.slice('teacher/'.length)) : null;
   const page = isProfile
     ? 'profile'
-    : hash === 'login'
-      ? 'login'
-      : isVault
-        ? 'vault'
-        : hash === 'people'
-          ? 'people'
-          : hash === 'all-stories'
-            ? 'all-stories'
-            : hash === 'all-photos'
-              ? 'all-photos'
-              : hash === 'all-creative'
-                ? 'all-creative'
-                : 'home';
+    : isTeacherProfile
+      ? 'teacher-profile'
+      : hash === 'login'
+        ? 'login'
+        : isVault
+          ? 'vault'
+          : hash === 'people'
+            ? 'people'
+            : hash === 'all-stories'
+              ? 'all-stories'
+              : hash === 'all-photos'
+                ? 'all-photos'
+                : hash === 'all-creative'
+                  ? 'all-creative'
+                  : 'home';
 
   useEffect(() => {
-    if (page === 'profile') return undefined;
+    if (page === 'profile' || page === 'teacher-profile') return undefined;
     if (
       page === 'people' ||
       page === 'all-stories' ||
@@ -445,22 +497,34 @@ export default function App() {
 
   const currentUser = useMemo(() => {
     if (!currentUserId) return null;
+    if (currentUserRole === 'teacher' || String(currentUserId).startsWith('teacher-')) {
+      const rawId = String(currentUserId).replace(/^teacher-/, '');
+      const found = teachersData.find((t) => String(t.id) === rawId);
+      if (!found) return null;
+      return {
+        ...stripSecret(found),
+        id: `teacher-${found.id}`,
+        rawId: found.id,
+        isTeacher: true,
+      };
+    }
     const found = peopleData.find((p) => String(p.id) === String(currentUserId));
     return stripSecret(found);
-  }, [peopleData, currentUserId]);
+  }, [peopleData, teachersData, currentUserId, currentUserRole]);
 
   const isAdmin = useMemo(() => {
-    if (!currentUser) return false;
+    if (!currentUser || currentUser.isTeacher) return false;
     if (ADMIN_STUDENT_ID && String(currentUser.id) === String(ADMIN_STUDENT_ID)) return true;
     return currentUser.is_admin === true || String(currentUser.role || '').toLowerCase() === 'admin';
   }, [currentUser]);
 
-  // Fetch students AND submissions from Supabase
+  // Fetch students, teachers AND submissions from Supabase
   useEffect(() => {
     (async () => {
       try {
-        const [studentRes, subRes] = await Promise.all([
+        const [studentRes, teacherRes, subRes] = await Promise.all([
           supabase.from('student').select('*'),
+          supabase.from('teacher').select('*').order('id', { ascending: true }),
           supabase
             .from('submissions')
             .select('*')
@@ -471,6 +535,12 @@ export default function App() {
         if (studentRes.error) throw studentRes.error;
         setPeopleData(studentRes.data && studentRes.data.length ? studentRes.data : siteData.peopleFallback);
 
+        if (!teacherRes.error && Array.isArray(teacherRes.data) && teacherRes.data.length) {
+          setTeachersData(teacherRes.data);
+        } else {
+          setTeachersData(siteData.teachersFallback);
+        }
+
         if (subRes.error) {
           console.error('Could not load submissions:', subRes.error.message);
         } else if (Array.isArray(subRes.data)) {
@@ -479,6 +549,7 @@ export default function App() {
       } catch (err) {
         console.error('Could not load data:', err);
         setPeopleData(siteData.peopleFallback);
+        setTeachersData(siteData.teachersFallback);
       } finally {
         setLoading(false);
       }
@@ -514,7 +585,7 @@ export default function App() {
     loadEngagement();
   }, [loadEngagement]);
 
-  // Fetch anonymous nicknames (only select author_student_id when logged in as admin)
+  // Fetch anonymous nicknames / titles
   const loadNicknames = useCallback(async () => {
     try {
       const columns = isAdmin
@@ -538,7 +609,7 @@ export default function App() {
     loadNicknames();
   }, [loadNicknames]);
 
-  // Fetch public Classmate Notes from Supabase so everyone can see them
+  // Fetch public Classmate Notes & Teacher Tarifs from Supabase
   const loadProfileNotes = useCallback(async () => {
     try {
       const { data, error } = await supabase
@@ -558,9 +629,9 @@ export default function App() {
     loadProfileNotes();
   }, [loadProfileNotes]);
 
-  // Fetch activity logs & anonymous confessions ONLY when logged in
+  // Fetch activity logs & anonymous confessions ONLY when logged in as a student
   useEffect(() => {
-    if (!currentUserId) {
+    if (!currentUserId || currentUserRole === 'teacher') {
       setActivityLogs([]);
       setConfessionsData([]);
       return;
@@ -584,11 +655,14 @@ export default function App() {
         console.error('Could not load vault data:', err);
       }
     })();
-  }, [currentUserId]);
+  }, [currentUserId, currentUserRole]);
 
   // Resolve sender names for nicknames ONLY when isAdmin is true
   const resolvedNicknames = useMemo(() => {
-    const byId = new Map(peopleData.map((s) => [String(s.id), s.name]));
+    const byId = new Map();
+    peopleData.forEach((s) => byId.set(String(s.id), s.name));
+    teachersData.forEach((t) => byId.set(`teacher-${t.id}`, t.name));
+
     return nicknamesData.map((item) => ({
       ...item,
       authorName:
@@ -596,11 +670,16 @@ export default function App() {
           ? byId.get(String(item.author_student_id)) || `ID #${item.author_student_id}`
           : null,
     }));
-  }, [nicknamesData, peopleData, isAdmin]);
+  }, [nicknamesData, peopleData, teachersData, isAdmin]);
 
-  // Resolve author name & emoji for Classmate Notes
+  // Resolve author name & emoji for Classmate Notes & Teacher Tarifs (supports both students and teachers)
   const resolvedProfileNotes = useMemo(() => {
-    const byId = new Map(peopleData.map((s) => [String(s.id), stripSecret(s)]));
+    const byId = new Map();
+    peopleData.forEach((s) => byId.set(String(s.id), stripSecret(s)));
+    teachersData.forEach((t) =>
+      byId.set(`teacher-${t.id}`, { ...stripSecret(t), qt_emoji: t['pfp emoji'] || '🎓' })
+    );
+
     return profileNotesData.map((item) => {
       const author = byId.get(String(item.author_student_id)) || null;
       return {
@@ -613,9 +692,9 @@ export default function App() {
         created_at: item.created_at,
       };
     });
-  }, [profileNotesData, peopleData]);
+  }, [profileNotesData, peopleData, teachersData]);
 
-  // Resolve each submission's author either from the Supabase join or from the loaded student map
+  // Resolve each submission's author
   const resolvedSubmissions = useMemo(() => {
     const byId = new Map(peopleData.map((s) => [String(s.id), stripSecret(s)]));
     return submissionsData.map((sub) => {
@@ -643,6 +722,8 @@ export default function App() {
   useEffect(() => { setTopPfpBad(false); }, [currentUser?.id, currentUser?.photo_url]);
 
   const people = useMemo(() => sortStudents(peopleData.map(stripSecret)), [peopleData]);
+  const teachers = useMemo(() => teachersData.map(stripSecret), [teachersData]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return people;
@@ -652,6 +733,16 @@ export default function App() {
       )
     );
   }, [people, query]);
+
+  const filteredTeachers = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return teachers;
+    return teachers.filter((t) =>
+      [t.name, t.subject, t.designation, t.house, t.signature_dialogue, t.bio].some((v) =>
+        String(v || '').toLowerCase().includes(q)
+      )
+    );
+  }, [teachers, query]);
 
   const filteredStories = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -695,28 +786,47 @@ export default function App() {
     profileSlug && activeList.some((p) => getStudentSlug(p) === profileSlug) ? activeList : people;
   const activePerson = activeProfileIndex >= 0 ? activeProfileList[activeProfileIndex] : null;
 
-  // Compute real like count, liked state, and real vibe counts for the currently viewed profile
+  // Active Teacher resolution
+  const activeTeacherList = returnHash === 'people' && query.trim() ? filteredTeachers : teachers;
+  const activeTeacherIndex = useMemo(() => {
+    if (!teacherSlug) return -1;
+    const idx = activeTeacherList.findIndex((t) => getStudentSlug(t) === teacherSlug);
+    if (idx !== -1) return idx;
+    return teachers.findIndex((t) => getStudentSlug(t) === teacherSlug);
+  }, [teacherSlug, activeTeacherList, teachers]);
+
+  const resolvedTeacherList =
+    teacherSlug && activeTeacherList.some((t) => getStudentSlug(t) === teacherSlug)
+      ? activeTeacherList
+      : teachers;
+  const activeTeacher = activeTeacherIndex >= 0 ? resolvedTeacherList[activeTeacherIndex] : null;
+
+  // Engagement counts for currently viewed Student OR Teacher
+  const activeTargetId = activePerson
+    ? String(activePerson.id)
+    : activeTeacher
+      ? `teacher-${activeTeacher.id}`
+      : '';
+
   const activeLikeStats = useMemo(() => {
-    if (!activePerson) return { count: 0, liked: false };
-    const targetId = String(activePerson.id);
-    const matching = profileLikesData.filter((row) => String(row.target_student_id) === targetId);
+    if (!activeTargetId) return { count: 0, liked: false };
+    const matching = profileLikesData.filter((row) => String(row.target_student_id) === activeTargetId);
     const liked = Boolean(
       currentUser && matching.some((row) => String(row.liker_student_id) === String(currentUser.id))
     );
     return { count: matching.length, liked };
-  }, [activePerson, profileLikesData, currentUser]);
+  }, [activeTargetId, profileLikesData, currentUser]);
 
   const activeVibeCounts = useMemo(() => {
     const counts = { heart: 0, sparkle: 0, rocket: 0, noodle: 0 };
-    if (!activePerson) return counts;
-    const targetId = String(activePerson.id);
+    if (!activeTargetId) return counts;
     for (const row of profileVibesData) {
-      if (String(row.target_student_id) === targetId && row.vibe_key in counts) {
+      if (String(row.target_student_id) === activeTargetId && row.vibe_key in counts) {
         counts[row.vibe_key] += 1;
       }
     }
     return counts;
-  }, [activePerson, profileVibesData]);
+  }, [activeTargetId, profileVibesData]);
 
   // 1. Track initial session start
   useEffect(() => {
@@ -734,7 +844,7 @@ export default function App() {
 
   // 2. Track page & vault tab views
   useEffect(() => {
-    if (page === 'profile') return;
+    if (page === 'profile' || page === 'teacher-profile') return;
     const key = `${currentUserId || 'guest'}:${page}:${hash || 'top'}`;
     if (lastPageTrackedRef.current === key) return;
     lastPageTrackedRef.current = key;
@@ -768,14 +878,21 @@ export default function App() {
   }, [trackActivity]);
 
   useEffect(() => {
-    if (page !== 'profile' || !activePerson?.id) {
+    const viewedEntity = activePerson || activeTeacher;
+    const viewedId = activePerson
+      ? activePerson.id
+      : activeTeacher
+        ? `teacher-${activeTeacher.id}`
+        : null;
+
+    if ((page !== 'profile' && page !== 'teacher-profile') || !viewedId) {
       flushProfileDwell();
       lastProfileTrackedRef.current = '';
       return undefined;
     }
 
-    const isSelf = currentUserId && String(currentUserId) === String(activePerson.id);
-    const viewKey = `${currentUserId || 'guest'}->${activePerson.id}`;
+    const isSelf = currentUserId && String(currentUserId) === String(viewedId);
+    const viewKey = `${currentUserId || 'guest'}->${viewedId}`;
     if (lastProfileTrackedRef.current === viewKey) return undefined;
 
     flushProfileDwell();
@@ -786,18 +903,18 @@ export default function App() {
 
     if (!isSelf) {
       trackActivity('profile_view', {
-        targetStudentId: activePerson.id,
+        targetStudentId: viewedId,
         meta: {
-          target_name: activePerson.name,
-          target_house: activePerson.house || null,
-          target_section: activePerson.section || null,
+          target_name: viewedEntity.name,
+          target_house: viewedEntity.house || null,
+          target_section: viewedEntity.section || viewedEntity.subject || null,
           source,
         },
       });
 
       activeProfileVisitRef.current = {
-        targetId: activePerson.id,
-        targetName: activePerson.name,
+        targetId: viewedId,
+        targetName: viewedEntity.name,
         viewerId: currentUserId || null,
         enteredAt: Date.now(),
         source,
@@ -805,9 +922,8 @@ export default function App() {
     }
 
     return undefined;
-  }, [page, activePerson, currentUserId, trackActivity, flushProfileDwell]);
+  }, [page, activePerson, activeTeacher, currentUserId, trackActivity, flushProfileDwell]);
 
-  // Flush profile dwell time when user closes or switches browser tabs
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flushProfileDwell();
@@ -833,18 +949,20 @@ export default function App() {
       trackActivity('search_query', {
         meta: {
           query: trimmed,
-          results_count: filtered.length,
+          results_count: filtered.length + filteredTeachers.length,
         },
       });
     }, 900);
     return () => clearTimeout(timer);
-  }, [page, query, filtered.length, currentUserId, trackActivity]);
+  }, [page, query, filtered.length, filteredTeachers.length, currentUserId, trackActivity]);
 
   useEffect(() => {
     if (page === 'profile' && activePerson) {
       document.title = `${activePerson.name} · Navodaya Profile`;
+    } else if (page === 'teacher-profile' && activeTeacher) {
+      document.title = `${activeTeacher.name} · Faculty Mentor · JNV Varanasi`;
     } else if (page === 'login') {
-      document.title = `Student Login · ${m.brand}`;
+      document.title = `Login · ${m.brand}`;
     } else if (page === 'vault') {
       document.title = `Batch Vault · ${m.brand}`;
     } else if (page === 'all-stories') {
@@ -862,7 +980,7 @@ export default function App() {
       l.href = FONTS;
       document.head.appendChild(l);
     }
-  }, [page, activePerson, m.brand]);
+  }, [page, activePerson, activeTeacher, m.brand]);
 
   const say = useCallback((msg) => {
     setToast(msg);
@@ -875,7 +993,47 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toastOn, toast]);
 
-  const handleLoginSuccess = async (candidate, enteredPassword) => {
+  const handleLoginSuccess = async (candidate, enteredPassword, role = 'student') => {
+    if (role === 'teacher') {
+      let validTeacher = null;
+      try {
+        const { data, error } = await supabase
+          .from('teacher')
+          .select('*')
+          .eq('id', candidate.id)
+          .single();
+        if (!error && data) validTeacher = data;
+      } catch {}
+
+      if (!validTeacher) {
+        validTeacher = teachersData.find((t) => String(t.id) === String(candidate.id));
+      }
+
+      const dbPassword = String(validTeacher?.password || '').trim();
+      if (!dbPassword || dbPassword !== enteredPassword) {
+        trackActivity('login_failed', {
+          targetStudentId: `teacher-${candidate.id}`,
+          meta: { attempted_name: candidate.name, role: 'teacher' },
+        });
+        throw new Error('Wrong password. Please enter your exact assigned password.');
+      }
+
+      const sessionId = `teacher-${validTeacher.id}`;
+      setCurrentUserId(sessionId);
+      setCurrentUserRole('teacher');
+      try {
+        localStorage.setItem(SESSION_KEY, sessionId);
+        localStorage.setItem(SESSION_ROLE_KEY, 'teacher');
+      } catch {}
+      trackActivity('login_success', {
+        viewerOverrideId: sessionId,
+        meta: { teacher_name: validTeacher.name, role: 'teacher' },
+      });
+      say(`Welcome, ${validTeacher.name}! 🎓`);
+      window.location.hash = 'vault/edit';
+      return;
+    }
+
     let validRecord = null;
     try {
       const { data, error } = await supabase
@@ -903,7 +1061,11 @@ export default function App() {
 
     const idStr = String(validRecord.id);
     setCurrentUserId(idStr);
-    try { localStorage.setItem(SESSION_KEY, idStr); } catch {}
+    setCurrentUserRole('student');
+    try {
+      localStorage.setItem(SESSION_KEY, idStr);
+      localStorage.setItem(SESSION_ROLE_KEY, 'student');
+    } catch {}
     trackActivity('login_success', {
       viewerOverrideId: validRecord.id,
       meta: {
@@ -920,9 +1082,13 @@ export default function App() {
     flushProfileDwell();
     trackActivity('logout');
     setCurrentUserId('');
+    setCurrentUserRole('student');
     setConfessionsData([]);
     setUserMenuOpen(false);
-    try { localStorage.removeItem(SESSION_KEY); } catch {}
+    try {
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_ROLE_KEY);
+    } catch {}
     say('Signed out');
     if (window.location.hash.startsWith('#vault')) {
       window.location.hash = 'top';
@@ -931,6 +1097,33 @@ export default function App() {
 
   const handleUpdateOwnProfile = async (updates) => {
     if (!currentUser) return;
+
+    if (currentUser.isTeacher) {
+      const rawId = currentUser.rawId;
+      try {
+        const { error } = await supabase
+          .from('teacher')
+          .update({ ...updates, updated_at: new Date().toISOString() })
+          .eq('id', rawId);
+        if (error) throw error;
+        setTeachersData((prev) =>
+          prev.map((row) => (String(row.id) === String(rawId) ? { ...row, ...updates } : row))
+        );
+        trackActivity('teacher_profile_updated', {
+          targetStudentId: `teacher-${rawId}`,
+          meta: { teacher_name: currentUser.name },
+        });
+        say('Mentor profile updated! ✨');
+      } catch (err) {
+        console.warn('Teacher update failed, applying locally:', err);
+        setTeachersData((prev) =>
+          prev.map((row) => (String(row.id) === String(rawId) ? { ...row, ...updates } : row))
+        );
+        say('Saved to your session view ✨');
+      }
+      return;
+    }
+
     const changedKeys = Object.keys(updates).filter(
       (k) => String(updates[k] ?? '').trim() !== String(currentUser[k] ?? '').trim()
     );
@@ -962,7 +1155,7 @@ export default function App() {
   };
 
   const handleCreateSubmission = async (payload) => {
-    if (!currentUser) return;
+    if (!currentUser || currentUser.isTeacher) return;
     const studentIdValue = Number.isFinite(Number(currentUser.id))
       ? Number(currentUser.id)
       : currentUser.id;
@@ -1007,7 +1200,7 @@ export default function App() {
   };
 
   const handleCreateConfession = async ({ title, message }) => {
-    if (!currentUser) return;
+    if (!currentUser || currentUser.isTeacher) return;
     const studentIdValue = Number.isFinite(Number(currentUser.id))
       ? Number(currentUser.id)
       : currentUser.id;
@@ -1052,7 +1245,7 @@ export default function App() {
         String(n.nickname || '').trim().toLowerCase() === cleanNick.toLowerCase()
     );
     if (duplicate) {
-      throw new Error('That nickname is already on their wall!');
+      throw new Error('That nickname or title is already on their wall!');
     }
 
     const rowToInsert = {
@@ -1065,7 +1258,7 @@ export default function App() {
 
     if (error) {
       console.error('Supabase nickname insert error:', error);
-      throw new Error(error.message || 'Could not save nickname.');
+      throw new Error(error.message || 'Could not save.');
     }
 
     setNicknamesData((prev) => [
@@ -1084,18 +1277,18 @@ export default function App() {
       targetStudentId,
       meta: { nickname: cleanNick },
     });
-    say('Nickname added anonymously! 🏷️');
+    say('Added to wall! 🏷️');
   };
 
   const handleDeleteNickname = async (nicknameId) => {
     if (!isAdmin) return;
     const { error } = await supabase.from('nicknames').delete().eq('id', nicknameId);
     if (error) {
-      say(`Could not delete nickname: ${error.message}`);
+      say(`Could not delete: ${error.message}`);
       return;
     }
     setNicknamesData((prev) => prev.filter((n) => String(n.id) !== String(nicknameId)));
-    say('Nickname removed');
+    say('Removed');
   };
 
   const handleCreateProfileNote = async (targetStudentId, rawNoteText) => {
@@ -1132,18 +1325,18 @@ export default function App() {
       targetStudentId,
       meta: { length: cleanText.length },
     });
-    say('Note posted to wall! ✨');
+    say('Posted to wall! ✨');
   };
 
   const handleDeleteProfileNote = async (noteId) => {
     if (!currentUser) return;
     const { error } = await supabase.from('profile_notes').delete().eq('id', noteId);
     if (error) {
-      say(`Could not delete note: ${error.message}`);
+      say(`Could not delete: ${error.message}`);
       return;
     }
     setProfileNotesData((prev) => prev.filter((n) => String(n.id) !== String(noteId)));
-    say('Note deleted');
+    say('Deleted');
   };
 
   const handleToggleProfileLike = async (targetStudentId, forceLikeOnly = false) => {
@@ -1233,7 +1426,20 @@ export default function App() {
     setReaderItem(null);
     setReturnHash(fromSection);
     profileSourceRef.current = fromSection || 'card';
-    window.location.hash = `profile/${encodeURIComponent(getStudentSlug(person))}`;
+    if (person?.isTeacher) {
+      const slug = person.rawId ?? String(person.id).replace(/^teacher-/, '');
+      window.location.hash = `teacher/${encodeURIComponent(slug)}`;
+    } else {
+      window.location.hash = `profile/${encodeURIComponent(getStudentSlug(person))}`;
+    }
+  }, []);
+
+  const openTeacherProfile = useCallback((teacher, fromSection) => {
+    setUserMenuOpen(false);
+    setReaderItem(null);
+    setReturnHash(fromSection);
+    profileSourceRef.current = fromSection || 'teacher_card';
+    window.location.hash = `teacher/${encodeURIComponent(getStudentSlug(teacher))}`;
   }, []);
 
   const closeProfile = useCallback(() => {
@@ -1250,6 +1456,17 @@ export default function App() {
       window.location.hash = `profile/${encodeURIComponent(getStudentSlug(nextPerson))}`;
     },
     [activeProfileList, activeProfileIndex]
+  );
+
+  const stepTeacher = useCallback(
+    (dir) => {
+      if (!resolvedTeacherList.length || activeTeacherIndex < 0) return;
+      const nextIdx = (activeTeacherIndex + dir + resolvedTeacherList.length) % resolvedTeacherList.length;
+      const nextTeacher = resolvedTeacherList[nextIdx];
+      profileSourceRef.current = dir > 0 ? 'step_next' : 'step_prev';
+      window.location.hash = `teacher/${encodeURIComponent(getStudentSlug(nextTeacher))}`;
+    },
+    [resolvedTeacherList, activeTeacherIndex]
   );
 
   useEffect(() => {
@@ -1318,6 +1535,46 @@ export default function App() {
     setReaderItem({ type: 'story', ...w });
   };
 
+  // Full-screen Cosmic Teacher / Mentor Profile Page
+  if (page === 'teacher-profile' && activeTeacher) {
+    return (
+      <TeacherProfile
+        teacher={activeTeacher}
+        index={activeTeacherIndex}
+        total={resolvedTeacherList.length}
+        theme={theme}
+        currentUser={currentUser}
+        isAdmin={isAdmin}
+        students={people}
+        likeCount={activeLikeStats.count}
+        isLiked={activeLikeStats.liked}
+        vibeCounts={activeVibeCounts}
+        nicknames={resolvedNicknames}
+        notes={resolvedProfileNotes}
+        onToggleLike={handleToggleProfileLike}
+        onSendVibe={handleSendProfileVibe}
+        onAddNickname={handleCreateNickname}
+        onDeleteNickname={handleDeleteNickname}
+        onAddNote={handleCreateProfileNote}
+        onDeleteNote={handleDeleteProfileNote}
+        onToggleTheme={toggleTheme}
+        onOpenMyProfile={() => currentUser && openProfile(currentUser, 'my_profile_menu')}
+        onOpenVault={(tabName) => {
+          window.location.hash = tabName ? `vault/${tabName}` : 'vault';
+        }}
+        onOpenPeople={() => {
+          window.location.hash = 'people';
+        }}
+        onOpenLogin={() => {
+          window.location.hash = 'login';
+        }}
+        onLogout={handleLogout}
+        onBack={closeProfile}
+        onStep={stepTeacher}
+      />
+    );
+  }
+
   // Full-screen Cosmic Student Profile Page
   if (page === 'profile' && activePerson) {
     return (
@@ -1364,7 +1621,7 @@ export default function App() {
     <a key={label} href={href} className={pg && pg === page ? 'on' : ''}>{label}</a>
   );
   const topPfpUrl = currentUser && !topPfpBad ? getPhotoUrl(currentUser) : null;
-  const currentUserRoll = currentUser ? getRollNumber(currentUser) : null;
+  const currentUserRoll = currentUser && !currentUser.isTeacher ? getRollNumber(currentUser) : null;
 
   return (
     <div id="top" className="app">
@@ -1426,14 +1683,22 @@ export default function App() {
                       <div className="ud-info">
                         <strong>{currentUser.name}</strong>
                         <div className="ud-badges">
-                          {currentUser.house && (
-                            <span className={`ud-pill ${getHouseClass(currentUser.house)}`}>
-                              {currentUser.house}
+                          {currentUser.isTeacher ? (
+                            <span className="ud-pill house-shivalik">
+                              🎓 {currentUser.subject || 'Faculty'}
                             </span>
+                          ) : (
+                            <>
+                              {currentUser.house && (
+                                <span className={`ud-pill ${getHouseClass(currentUser.house)}`}>
+                                  {currentUser.house}
+                                </span>
+                              )}
+                              <span className="ud-pill">
+                                XII {currentUser.section || ''}{currentUserRoll ? ` · #${currentUserRoll}` : ''}
+                              </span>
+                            </>
                           )}
-                          <span className="ud-pill">
-                            XII {currentUser.section || ''}{currentUserRoll ? ` · #${currentUserRoll}` : ''}
-                          </span>
                         </div>
                       </div>
                     </div>
@@ -1447,28 +1712,30 @@ export default function App() {
                       >
                         <span className="ud-ico">✨</span>
                         <span className="ud-txt">
-                          <b>My Cosmic Profile</b>
+                          <b>{currentUser.isTeacher ? 'My Mentor Page' : 'My Cosmic Profile'}</b>
                           <small>View your full yearbook page</small>
                         </span>
                         <span className="ud-arr">›</span>
                       </button>
 
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="ud-item"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          window.location.hash = 'vault/submit';
-                        }}
-                      >
-                        <span className="ud-ico">🎨</span>
-                        <span className="ud-txt">
-                          <b>Post Story / Art</b>
-                          <small>Publish under your profile</small>
-                        </span>
-                        <span className="ud-arr">›</span>
-                      </button>
+                      {!currentUser.isTeacher && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="ud-item"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            window.location.hash = 'vault/submit';
+                          }}
+                        >
+                          <span className="ud-ico">🎨</span>
+                          <span className="ud-txt">
+                            <b>Post Story / Art</b>
+                            <small>Publish under your profile</small>
+                          </span>
+                          <span className="ud-arr">›</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -1481,28 +1748,34 @@ export default function App() {
                       >
                         <span className="ud-ico">✍️</span>
                         <span className="ud-txt">
-                          <b>Edit My Card</b>
-                          <small>Bio, quote, song &amp; confession</small>
+                          <b>{currentUser.isTeacher ? 'Edit Mentor Card' : 'Edit My Card'}</b>
+                          <small>
+                            {currentUser.isTeacher
+                              ? 'Bio, dialogue, song & message'
+                              : 'Bio, quote, song & confession'}
+                          </small>
                         </span>
                         <span className="ud-arr">›</span>
                       </button>
 
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="ud-item"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          window.location.hash = 'vault';
-                        }}
-                      >
-                        <span className="ud-ico">🔐</span>
-                        <span className="ud-txt">
-                          <b>Batch Vault</b>
-                          <small>Confessions, Wrapped &amp; feed</small>
-                        </span>
-                        <span className="ud-arr">›</span>
-                      </button>
+                      {!currentUser.isTeacher && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="ud-item"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            window.location.hash = 'vault';
+                          }}
+                        >
+                          <span className="ud-ico">🔐</span>
+                          <span className="ud-txt">
+                            <b>Batch Vault</b>
+                            <small>Confessions, Wrapped &amp; feed</small>
+                          </span>
+                          <span className="ud-arr">›</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -1515,8 +1788,8 @@ export default function App() {
                       >
                         <span className="ud-ico">🎓</span>
                         <span className="ud-txt">
-                          <b>All Classmates</b>
-                          <small>Browse all {people.length} batchmates</small>
+                          <b>Teachers &amp; Classmates</b>
+                          <small>Browse all {teachers.length + people.length} profiles</small>
                         </span>
                         <span className="ud-arr">›</span>
                       </button>
@@ -1553,6 +1826,7 @@ export default function App() {
       {page === 'login' ? (
         <LoginPage
           students={peopleData}
+          teachers={teachersData}
           loading={loading}
           onLoginSuccess={handleLoginSuccess}
           onBack={() => { window.location.hash = 'top'; }}
@@ -1576,6 +1850,7 @@ export default function App() {
         ) : (
           <LoginPage
             students={peopleData}
+            teachers={teachersData}
             loading={loading}
             onLoginSuccess={handleLoginSuccess}
             onBack={() => { window.location.hash = 'top'; }}
@@ -1584,32 +1859,102 @@ export default function App() {
       ) : page === 'people' ? (
         <main className="wrap page">
           <a href="#top" className="btn small">← Back to magazine</a>
-          <p className="note">{loading ? 'the whole batch' : `${people.length} faces, A to Z`}</p>
+          <p className="note">
+            {loading ? 'our mentors & batchmates' : `${teachers.length} mentors · ${people.length} students`}
+          </p>
           <h2>People</h2>
-          <p className="sub">Everyone who made these years. Tap any picture to open their full profile.</p>
+          <p className="sub">Our guiding teachers and everyone who made these years. Tap any card to open their full profile.</p>
           <input
             type="search"
             className="search-bar"
-            placeholder="Search by name, roll number, house or class…"
+            placeholder="Search teachers or students by name, subject, roll no, or house…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search students"
+            aria-label="Search teachers and students"
           />
+
+          <div className="people-filter-bar" role="tablist" aria-label="Filter people">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={peopleTab === 'all'}
+              className={`hpill ${peopleTab === 'all' ? 'on' : ''}`}
+              onClick={() => setPeopleTab('all')}
+            >
+              All ({teachers.length + people.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={peopleTab === 'teachers'}
+              className={`hpill ${peopleTab === 'teachers' ? 'on' : ''}`}
+              onClick={() => setPeopleTab('teachers')}
+            >
+              👩‍🏫 Teachers ({teachers.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={peopleTab === 'students'}
+              className={`hpill ${peopleTab === 'students' ? 'on' : ''}`}
+              onClick={() => setPeopleTab('students')}
+            >
+              🎓 Students ({people.length})
+            </button>
+          </div>
+
           {loading ? (
             <div className="people"><Skeletons n={6} /></div>
-          ) : filtered.length === 0 ? (
-            <p className="sub">No one by that name yet. Try a first name or a roll number.</p>
           ) : (
-            <div className="people">
-              {filtered.map((p, i) => (
-                <StudentCard
-                  key={p.id || `${p.name}-${i}`}
-                  person={p}
-                  index={i}
-                  onSelect={(student) => openProfile(student, 'people')}
-                />
-              ))}
-            </div>
+            <>
+              {(peopleTab === 'all' || peopleTab === 'teachers') && (
+                <section className="people-group">
+                  <div className="people-group-head">
+                    <span className="mentor-section-pill">★ Guiding Lights</span>
+                    <h3>Teachers &amp; Mentors ({filteredTeachers.length})</h3>
+                  </div>
+
+                  {filteredTeachers.length === 0 ? (
+                    <p className="sub">No teacher matched "{query}".</p>
+                  ) : (
+                    <div className="people">
+                      {filteredTeachers.map((t, i) => (
+                        <TeacherCard
+                          key={t.id || `${t.name}-${i}`}
+                          teacher={t}
+                          index={i}
+                          onSelect={(mentor) => openTeacherProfile(mentor, 'people')}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {(peopleTab === 'all' || peopleTab === 'students') && (
+                <section className="people-group" style={{ marginTop: peopleTab === 'all' ? 46 : 0 }}>
+                  <div className="people-group-head">
+                    <span className="chip">Batch 2025–27</span>
+                    <h3>Students ({filtered.length})</h3>
+                  </div>
+
+                  {filtered.length === 0 ? (
+                    <p className="sub">No student matched "{query}". Try a first name or roll number.</p>
+                  ) : (
+                    <div className="people">
+                      {filtered.map((p, i) => (
+                        <StudentCard
+                          key={p.id || `${p.name}-${i}`}
+                          person={p}
+                          index={i}
+                          onSelect={(student) => openProfile(student, 'people')}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+            </>
           )}
         </main>
       ) : page === 'all-stories' ? (
@@ -1826,11 +2171,13 @@ export default function App() {
             <div className="wrap">
               <p className="lede">{m.lede}</p>
               <div className="cta">
-                <a className="btn solid" href="#people">Meet the batch</a>
+                <a className="btn solid" href="#people">Meet the batch &amp; mentors</a>
                 {currentUser ? (
-                  <a className="btn" href="#vault">Open Batch Vault ✨</a>
+                  <a className="btn" href="#vault">
+                    {currentUser.isTeacher ? 'Edit Mentor Card ✨' : 'Open Batch Vault ✨'}
+                  </a>
                 ) : (
-                  <a className="btn" href="#login">Student Login 🔒</a>
+                  <a className="btn" href="#login">Login 🔒</a>
                 )}
               </div>
 
@@ -1839,16 +2186,22 @@ export default function App() {
                   <div>
                     <span className="vip-tag">✨ Members Mode Unlocked</span>
                     <strong>Welcome back, {currentUser.name}!</strong>
-                    <p>Full stories, high-res gallery, secret confessions &amp; publishing are unlocked.</p>
+                    <p>
+                      {currentUser.isTeacher
+                        ? 'Your faculty mentor dashboard is ready — customize your card & read student tributes.'
+                        : 'Full stories, high-res gallery, secret confessions & publishing are unlocked.'}
+                    </p>
                   </div>
-                  <a className="btn solid small" href="#vault">Enter Vault →</a>
+                  <a className="btn solid small" href="#vault">
+                    {currentUser.isTeacher ? 'Mentor Card →' : 'Enter Vault →'}
+                  </a>
                 </div>
               ) : (
                 <div className="vip-banner locked">
                   <div>
                     <span className="vip-tag">🔒 Batch 2025-27 Exclusive</span>
-                    <strong>Are you in Class 12?</strong>
-                    <p>Log in with your assigned keyword to unlock secret confessions, batch wrapped stats &amp; publishing.</p>
+                    <strong>Student or Faculty at JNV Varanasi?</strong>
+                    <p>Log in with your assigned keyword to unlock your profile editor, tributes &amp; batch vault.</p>
                   </div>
                   <a className="btn small" href="#login">Login →</a>
                 </div>
@@ -1890,7 +2243,7 @@ export default function App() {
           <section id="people-preview" className="sec">
             <div className="wrap">
               <h2>People</h2>
-              <p className="sub">The faces behind the batch. Swipe, then tap any photo to open their profile.</p>
+              <p className="sub">The faces &amp; mentors behind the batch. Swipe, then tap any photo to open their profile.</p>
               <div className="row">
                 {loading ? (
                   <Skeletons n={4} />
@@ -1906,12 +2259,14 @@ export default function App() {
                 )}
               </div>
               <div className="more">
-                <a className="btn" href="#people">View all people{loading ? '' : ` (${people.length})`}</a>
+                <a className="btn" href="#people">
+                  View all people{loading ? '' : ` (${teachers.length} teachers · ${people.length} students)`}
+                </a>
               </div>
             </div>
           </section>
 
-          {/* Stories Section (Preview + View All button) */}
+          {/* Stories Section */}
           <section id="stories" className="sec">
             <div className="wrap">
               <h2>Stories</h2>
@@ -1980,7 +2335,7 @@ export default function App() {
             </div>
           </section>
 
-          {/* Photos Section (Preview + View All button) */}
+          {/* Photos Section */}
           <section id="photos" className="sec">
             <div className="wrap">
               <h2>Photos</h2>
@@ -2013,14 +2368,16 @@ export default function App() {
                 <a className="btn" href="#all-photos">
                   View all photos ({photosList.length})
                 </a>
-                <a className="btn solid" href={currentUser ? '#vault/submit' : '#login'}>
-                  {currentUser ? '+ Share a Photo' : 'Login to Share 🔒'}
-                </a>
+                {!currentUser?.isTeacher && (
+                  <a className="btn solid" href={currentUser ? '#vault/submit' : '#login'}>
+                    {currentUser ? '+ Share a Photo' : 'Login to Share 🔒'}
+                  </a>
+                )}
               </div>
             </div>
           </section>
 
-          {/* Creative Work Section (Preview + View All button) */}
+          {/* Creative Work Section */}
           <section id="creative" className="sec">
             <div className="wrap">
               <h2>Creative work</h2>
@@ -2060,25 +2417,27 @@ export default function App() {
                   </a>
                 </div>
 
-                <div className="submit">
-                  <b>Wrote, drew or made something?</b>
-                  <span>Publish it directly under your student profile in The Chronicle.</span>
-                  <a
-                    className="btn solid small"
-                    href={currentUser ? '#vault/submit' : '#login'}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (currentUser) {
-                        window.location.hash = 'vault/submit';
-                      } else {
-                        say('Log in first so your work links to your profile 🔒');
-                        window.location.hash = 'login';
-                      }
-                    }}
-                  >
-                    {currentUser ? 'Publish Your Piece ✨' : 'Login & Send Your Piece'}
-                  </a>
-                </div>
+                {!currentUser?.isTeacher && (
+                  <div className="submit">
+                    <b>Wrote, drew or made something?</b>
+                    <span>Publish it directly under your student profile in The Chronicle.</span>
+                    <a
+                      className="btn solid small"
+                      href={currentUser ? '#vault/submit' : '#login'}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (currentUser) {
+                          window.location.hash = 'vault/submit';
+                        } else {
+                          say('Log in first so your work links to your profile 🔒');
+                          window.location.hash = 'login';
+                        }
+                      }}
+                    >
+                      {currentUser ? 'Publish Your Piece ✨' : 'Login & Send Your Piece'}
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -2091,7 +2450,7 @@ export default function App() {
           <p className="sign">{m.footerSign}</p>
           <nav aria-label="Footer">
             {links.slice(1).map(navLink)}
-            <a href={currentUser ? '#vault' : '#login'}>{currentUser ? 'Batch Vault' : 'Student Login'}</a>
+            <a href={currentUser ? '#vault' : '#login'}>{currentUser ? 'Batch Vault' : 'Login'}</a>
           </nav>
           <p className="fine">{m.finePrint}</p>
         </div>
