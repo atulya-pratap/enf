@@ -14,7 +14,7 @@ const formatTimeAgo = (iso) => {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-const buildProfileForm = (user) => ({
+const buildStudentForm = (user) => ({
   photo_url: clean(user?.photo_url || user?.image_url),
   'pfp emoji': clean(user?.['pfp emoji']),
   qt_emoji: clean(user?.qt_emoji),
@@ -47,6 +47,30 @@ const buildProfileForm = (user) => ({
   how_jnv_changed_me: clean(user?.how_jnv_changed_me),
   anything_else: clean(user?.anything_else),
   anything_else_brief: clean(user?.anything_else_brief),
+});
+
+const buildTeacherForm = (user) => ({
+  photo_url: clean(user?.photo_url),
+  'pfp emoji': clean(user?.['pfp emoji']),
+  qt_emoji: clean(user?.qt_emoji),
+  designation: clean(user?.designation),
+  subject: clean(user?.subject),
+  house: clean(user?.house),
+  instagram: clean(user?.instagram),
+  bio: clean(user?.bio),
+  about_brief: clean(user?.about_brief),
+  signature_dialogue: clean(user?.signature_dialogue),
+  teaching_philosophy: clean(user?.teaching_philosophy),
+  favourite_topic: clean(user?.favourite_topic),
+  favourite_book: clean(user?.favourite_book),
+  favourite_movie: clean(user?.favourite_movie),
+  favourite_song: clean(user?.favourite_song),
+  yt_link: clean(user?.yt_link),
+  yt_time: clean(user?.yt_time),
+  favourite_quote: clean(user?.favourite_quote),
+  hidden_talent: clean(user?.hidden_talent),
+  memorable_batch_moment: clean(user?.memorable_batch_moment),
+  message_to_batch: clean(user?.message_to_batch),
 });
 
 function EditSectionHeader({ title, subtitle }) {
@@ -125,23 +149,28 @@ export default function ExclusiveVault({
   onLogout,
   onBack,
 }) {
-  const [tab, setTab] = useState(initialTab);
+  const isTeacher = Boolean(currentUser?.isTeacher);
+  const [tab, setTab] = useState(isTeacher ? 'edit' : initialTab);
 
   useEffect(() => {
+    if (isTeacher) {
+      if (['edit', 'wrapped', 'activity'].includes(initialTab)) setTab(initialTab);
+      else setTab('edit');
+      return;
+    }
     if (['confessions', 'wrapped', 'activity', 'edit', 'submit'].includes(initialTab)) {
       setTab(initialTab);
     }
-  }, [initialTab]);
+  }, [initialTab, isTeacher]);
 
-  // Anonymous Confession form state
   const [confessForm, setConfessForm] = useState({ title: '', message: '' });
   const [postingConfession, setPostingConfession] = useState(false);
 
-  // Edit My Card form (all editable fields from StudentProfile)
-  const [form, setForm] = useState(() => buildProfileForm(currentUser));
+  const [form, setForm] = useState(() =>
+    isTeacher ? buildTeacherForm(currentUser) : buildStudentForm(currentUser)
+  );
   const [saving, setSaving] = useState(false);
 
-  // New Submission (Story / Photo / Creative) form
   const [subForm, setSubForm] = useState({
     section: 'creative',
     category: 'Poem',
@@ -154,8 +183,8 @@ export default function ExclusiveVault({
   const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
-    setForm(buildProfileForm(currentUser));
-  }, [currentUser]);
+    setForm(isTeacher ? buildTeacherForm(currentUser) : buildStudentForm(currentUser));
+  }, [currentUser, isTeacher]);
 
   const setField = (key) => (e) => {
     const val = e.target.value;
@@ -199,7 +228,6 @@ export default function ExclusiveVault({
       });
       setConfessForm({ title: '', message: '' });
     } catch {
-      // Toast shown by handler; preserve typed text
     } finally {
       setPostingConfession(false);
     }
@@ -209,6 +237,11 @@ export default function ExclusiveVault({
     e.preventDefault();
     setSaving(true);
     try {
+      if (isTeacher) {
+        await onUpdateProfile({ ...form });
+        return;
+      }
+
       const rawRoll = clean(form.roll_no);
       const parsedRoll =
         rawRoll === '' ? null : Number.isFinite(Number(rawRoll)) ? Number(rawRoll) : rawRoll;
@@ -251,7 +284,6 @@ export default function ExclusiveVault({
         image_url: '',
       }));
     } catch {
-      // Error toast is shown by handleCreateSubmission; keep user's text in the form
     } finally {
       setPublishing(false);
     }
@@ -282,18 +314,24 @@ export default function ExclusiveVault({
             </div>
             <div className="vault-id">
               <span className="chip gold-chip">
-                {currentUser.qt_emoji || '✨'} Verified · ID #{currentUser.id}
+                {isTeacher
+                  ? `🎓 Faculty · Mentor #${currentUser.rawId}`
+                  : `${currentUser.qt_emoji || '✨'} Verified · ID #${currentUser.id}`}
               </span>
-              <h2>Welcome, {currentUser.name.split(' ')[0]}!</h2>
+              <h2>Welcome, {currentUser.name}!</h2>
               <p>
-                {[
-                  currentUser.class ? `Class ${currentUser.class}` : '',
-                  currentUser.section || '',
-                  currentUser.house ? `${currentUser.house} House` : '',
-                  currentUser.roll_no ? `Roll ${String(currentUser.roll_no).replace(/\.0$/, '')}` : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {isTeacher
+                  ? [currentUser.subject, currentUser.designation, currentUser.house ? `${currentUser.house} House` : '']
+                      .filter(Boolean)
+                      .join(' · ')
+                  : [
+                      currentUser.class ? `Class ${currentUser.class}` : '',
+                      currentUser.section || '',
+                      currentUser.house ? `${currentUser.house} House` : '',
+                      currentUser.roll_no ? `Roll ${String(currentUser.roll_no).replace(/\.0$/, '')}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
               </p>
             </div>
           </div>
@@ -302,61 +340,84 @@ export default function ExclusiveVault({
             className="btn solid small vault-profile-cta"
             onClick={() => onOpenProfile(currentUser)}
           >
-            My Cosmic Page ↗
+            {isTeacher ? 'My Mentor Page ↗' : 'My Cosmic Page ↗'}
           </button>
         </div>
       </section>
 
-      <div className="vault-tabs" role="tablist" aria-label="Exclusive content sections">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'confessions'}
-          className={`vtab ${tab === 'confessions' ? 'on' : ''}`}
-          onClick={() => setTab('confessions')}
-        >
-          🤫 Confessions ({confessions.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'submit'}
-          className={`vtab ${tab === 'submit' ? 'on' : ''}`}
-          onClick={() => setTab('submit')}
-        >
-          🎨 Post Work ({myWorks.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'wrapped'}
-          className={`vtab ${tab === 'wrapped' ? 'on' : ''}`}
-          onClick={() => setTab('wrapped')}
-        >
-          📊 Wrapped
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'activity'}
-          className={`vtab ${tab === 'activity' ? 'on' : ''}`}
-          onClick={() => setTab('activity')}
-        >
-          ⚡ Live Feed ({activityLogs.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'edit'}
-          className={`vtab vtab-wide ${tab === 'edit' ? 'on' : ''}`}
-          onClick={() => setTab('edit')}
-        >
-          ✍️ Edit My Profile Card
-        </button>
-      </div>
+      {isTeacher ? (
+        <div className="vault-tabs" role="tablist" aria-label="Mentor sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'edit'}
+            className={`vtab ${tab === 'edit' ? 'on' : ''}`}
+            onClick={() => setTab('edit')}
+          >
+            ✍️ Edit My Mentor Card
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'wrapped'}
+            className={`vtab ${tab === 'wrapped' ? 'on' : ''}`}
+            onClick={() => setTab('wrapped')}
+          >
+            📊 Batch Wrapped
+          </button>
+        </div>
+      ) : (
+        <div className="vault-tabs" role="tablist" aria-label="Exclusive content sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'confessions'}
+            className={`vtab ${tab === 'confessions' ? 'on' : ''}`}
+            onClick={() => setTab('confessions')}
+          >
+            🤫 Confessions ({confessions.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'submit'}
+            className={`vtab ${tab === 'submit' ? 'on' : ''}`}
+            onClick={() => setTab('submit')}
+          >
+            🎨 Post Work ({myWorks.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'wrapped'}
+            className={`vtab ${tab === 'wrapped' ? 'on' : ''}`}
+            onClick={() => setTab('wrapped')}
+          >
+            📊 Wrapped
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'activity'}
+            className={`vtab ${tab === 'activity' ? 'on' : ''}`}
+            onClick={() => setTab('activity')}
+          >
+            ⚡ Live Feed ({activityLogs.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'edit'}
+            className={`vtab vtab-wide ${tab === 'edit' ? 'on' : ''}`}
+            onClick={() => setTab('edit')}
+          >
+            ✍️ Edit My Profile Card
+          </button>
+        </div>
+      )}
 
-      {/* TAB 1: 100% Anonymous Confessions + Direct Submission Form */}
-      {tab === 'confessions' && (
+      {/* TAB 1: Anonymous Confessions (Students Only) */}
+      {!isTeacher && tab === 'confessions' && (
         <section className="vault-sec">
           <div className="vault-sec-head">
             <div>
@@ -420,8 +481,8 @@ export default function ExclusiveVault({
         </section>
       )}
 
-      {/* TAB 2: Publish Story, Photo, or Creative Work linked to student_id */}
-      {tab === 'submit' && (
+      {/* TAB 2: Publish Story, Photo, or Creative Work (Students Only) */}
+      {!isTeacher && tab === 'submit' && (
         <section className="vault-sec">
           <h3>Publish to The Chronicle</h3>
           <p className="sub">
@@ -569,7 +630,7 @@ export default function ExclusiveVault({
       {/* TAB 3: Batch Wrapped */}
       {tab === 'wrapped' && (
         <section className="vault-sec">
-          <h3>Batch of 2025–26 · By the Numbers</h3>
+          <h3>Batch of 2025–27 · By the Numbers</h3>
           <p className="sub">Live breakdown computed from all {stats.total} student records.</p>
 
           <div className="stat-grid">
@@ -611,8 +672,8 @@ export default function ExclusiveVault({
         </section>
       )}
 
-      {/* TAB 4: Live Activity Feed */}
-      {tab === 'activity' && (
+      {/* TAB 4: Live Activity Feed (Students Only) */}
+      {!isTeacher && tab === 'activity' && (
         <section className="vault-sec">
           <h3>Live Yearbook Updates</h3>
           <p className="sub">Recent changes recorded in the batch chronicle.</p>
@@ -665,8 +726,282 @@ export default function ExclusiveVault({
         </section>
       )}
 
-      {/* TAB 5: Edit Every Field on Your Yearbook Profile */}
-      {tab === 'edit' && (
+      {/* TAB 5: Edit Profile Card (Teacher or Student) */}
+      {tab === 'edit' && isTeacher && (
+        <section className="vault-sec">
+          <h3>Update Your Mentor Card</h3>
+          <p className="sub">
+            Customize your description, classroom catchphrase, favourite song, and message for Batch 2025–27.
+          </p>
+
+          <form className="edit-form" onSubmit={handleSave}>
+            <strong style={{ display: 'block', fontSize: '1.02rem', color: 'var(--blue)' }}>
+              1. Identity, Photo &amp; Emojis
+            </strong>
+
+            <div className="field">
+              <label>Profile Picture URL</label>
+              <input
+                type="url"
+                className="edit-input"
+                placeholder="https://..."
+                value={form.photo_url}
+                onChange={setField('photo_url')}
+              />
+            </div>
+
+            <div className="edit-row">
+              <div className="field">
+                <label>Orbiting Avatar Emoji</label>
+                <input
+                  type="text"
+                  maxLength={8}
+                  className="edit-input"
+                  placeholder="e.g. 🎓, 📘, ⚡"
+                  value={form['pfp emoji']}
+                  onChange={setField('pfp emoji')}
+                />
+              </div>
+              <div className="field">
+                <label>Quote Card Emoji</label>
+                <input
+                  type="text"
+                  maxLength={8}
+                  className="edit-input"
+                  placeholder="e.g. 🌟, ✨, 🙏"
+                  value={form.qt_emoji}
+                  onChange={setField('qt_emoji')}
+                />
+              </div>
+            </div>
+
+            <div className="edit-row">
+              <div className="field">
+                <label>Subject</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="e.g. Physics, Mathematics, Chemistry…"
+                  value={form.subject}
+                  onChange={setField('subject')}
+                />
+              </div>
+              <div className="field">
+                <label>Designation / Role</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="e.g. PGT Physics · Housemaster"
+                  value={form.designation}
+                  onChange={setField('designation')}
+                />
+              </div>
+            </div>
+
+            <div className="edit-row">
+              <div className="field">
+                <label>House Affiliation</label>
+                <input
+                  type="text"
+                  list="jnv-house-opts"
+                  className="edit-input"
+                  placeholder="Aravali, Nilgiri, Shivalik, Udaygiri"
+                  value={form.house}
+                  onChange={setField('house')}
+                />
+                <datalist id="jnv-house-opts">
+                  <option value="Aravali" />
+                  <option value="Nilgiri" />
+                  <option value="Shivalik" />
+                  <option value="Udaygiri" />
+                </datalist>
+              </div>
+              <div className="field">
+                <label>Instagram Handle (Optional)</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="@username"
+                  value={form.instagram}
+                  onChange={setField('instagram')}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label>One-Line Tagline (Shown in handwritten style)</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Making complex concepts feel effortless."
+                value={form.bio}
+                onChange={setField('bio')}
+              />
+            </div>
+
+            <div className="field">
+              <label>Brief Description About You</label>
+              <textarea
+                rows={3}
+                className="edit-input"
+                placeholder="Write a short introduction about your journey at JNV Varanasi…"
+                value={form.about_brief}
+                onChange={setField('about_brief')}
+              />
+            </div>
+
+            <EditSectionHeader
+              title="2. Classroom & Mentorship"
+              subtitle="Share your signature classroom dialogue, teaching mantra, and favourite topics."
+            />
+
+            <div className="field">
+              <label>Iconic Classroom Dialogue / Catchphrase</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Amplitude!, Focus on the basics…"
+                value={form.signature_dialogue}
+                onChange={setField('signature_dialogue')}
+              />
+            </div>
+
+            <div className="field">
+              <label>Teaching Mantra / Philosophy</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Never stop asking why."
+                value={form.teaching_philosophy}
+                onChange={setField('teaching_philosophy')}
+              />
+            </div>
+
+            <div className="field">
+              <label>Favourite Topics to Teach (comma-separated)</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Electromagnetism, Calculus, Organic Chemistry"
+                value={form.favourite_topic}
+                onChange={setField('favourite_topic')}
+              />
+            </div>
+
+            <EditSectionHeader
+              title="3. Beyond the Blackboard"
+              subtitle="Favourite book, movie, song, and a fun fact outside the classroom."
+            />
+
+            <div className="edit-row">
+              <div className="field">
+                <label>Favourite Book</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  value={form.favourite_book}
+                  onChange={setField('favourite_book')}
+                />
+              </div>
+              <div className="field">
+                <label>Favourite Movie</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  value={form.favourite_movie}
+                  onChange={setField('favourite_movie')}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label>Favourite Song</label>
+              <input
+                type="text"
+                className="edit-input"
+                value={form.favourite_song}
+                onChange={setField('favourite_song')}
+              />
+            </div>
+
+            <div className="edit-row">
+              <div className="field">
+                <label>YouTube Song Link (yt_link)</label>
+                <input
+                  type="url"
+                  className="edit-input"
+                  placeholder="https://youtu.be/..."
+                  value={form.yt_link}
+                  onChange={setField('yt_link')}
+                />
+              </div>
+              <div className="field">
+                <label>Song Start Timestamp (yt_time)</label>
+                <input
+                  type="text"
+                  className="edit-input"
+                  placeholder="e.g. 1:15"
+                  value={form.yt_time}
+                  onChange={setField('yt_time')}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label>Favourite Quote</label>
+              <textarea
+                rows={2}
+                className="edit-input"
+                value={form.favourite_quote}
+                onChange={setField('favourite_quote')}
+              />
+            </div>
+
+            <div className="field">
+              <label>Outside the Classroom (Revealed when students tap the flip card)</label>
+              <input
+                type="text"
+                className="edit-input"
+                placeholder="e.g. Love morning badminton, poetry, or travelling…"
+                value={form.hidden_talent}
+                onChange={setField('hidden_talent')}
+              />
+            </div>
+
+            <EditSectionHeader
+              title="4. Memories & Blessings for Batch 2025–27"
+              subtitle="Your parting words for the graduating batch."
+            />
+
+            <div className="field">
+              <label>Unforgettable Memory with Batch 2025–27</label>
+              <textarea
+                rows={2}
+                className="edit-input"
+                value={form.memorable_batch_moment}
+                onChange={setField('memorable_batch_moment')}
+              />
+            </div>
+
+            <div className="field">
+              <label>Message &amp; Blessings for Students</label>
+              <textarea
+                rows={3}
+                className="edit-input"
+                placeholder="Write a heartfelt note for your students…"
+                value={form.message_to_batch}
+                onChange={setField('message_to_batch')}
+              />
+            </div>
+
+            <button type="submit" className="btn solid" disabled={saving}>
+              {saving ? 'Saving…' : 'Save Mentor Card ✨'}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {tab === 'edit' && !isTeacher && (
         <section className="vault-sec">
           <h3>Update Your Yearbook Card</h3>
           <p className="sub">
@@ -674,7 +1009,6 @@ export default function ExclusiveVault({
           </p>
 
           <form className="edit-form" onSubmit={handleSave}>
-            {/* 1. Identity, Photo & Vibe Emojis */}
             <strong style={{ display: 'block', fontSize: '1.02rem', color: 'var(--blue)' }}>
               1. Identity, Photo &amp; Emojis
             </strong>
@@ -795,7 +1129,6 @@ export default function ExclusiveVault({
               />
             </div>
 
-            {/* 2. Academics & Future Dreams */}
             <EditSectionHeader
               title="2. Academics & Dreams"
               subtitle="Separate multiple subjects or achievements with commas."
@@ -834,7 +1167,6 @@ export default function ExclusiveVault({
               />
             </div>
 
-            {/* 3. Hobbies & Interests */}
             <EditSectionHeader
               title="3. Hobbies & Interests"
               subtitle="Separate multiple items with commas."
@@ -863,7 +1195,6 @@ export default function ExclusiveVault({
               </div>
             </div>
 
-            {/* 4. Favourites & Song Player */}
             <EditSectionHeader
               title="4. Favourites, Song & Hidden Talent"
               subtitle="Add a YouTube link & timestamp so classmates can play your track on your page."
@@ -944,7 +1275,6 @@ export default function ExclusiveVault({
               />
             </div>
 
-            {/* 5. Navodaya Diaries */}
             <EditSectionHeader
               title="5. Navodaya Diaries"
               subtitle="Your timeline of memories from JNV."
@@ -1011,7 +1341,6 @@ export default function ExclusiveVault({
               />
             </div>
 
-            {/* 6. One More Thing */}
             <EditSectionHeader
               title="6. One More Thing…"
               subtitle="Closing sign-off card near the bottom of your profile."
