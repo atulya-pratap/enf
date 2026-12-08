@@ -880,28 +880,152 @@
 .sp-big { font: 600 28px/1.2 'Playfair Display', Georgia, serif; }
 .sp-mut { color: var(--mut); font-size: 13px; margin-top: 6px !important; }
 
-/* ---------- Nicknames Display Section (Above Send Vibes) ---------- */
-.sp-nick-card {
+/* ---------- Nicknames Section (Above Send Vibes) ---------- */
+.sp-nick-intro {
+  margin: -6px 2px 22px;
+  font: italic 500 15px/1.5 'Playfair Display', Georgia, serif;
+  color: var(--mut);
+}
+.sp-nick-wrap { display: grid; gap: 20px; }
+.sp-nick-stories { display: grid; gap: 14px; }
+
+/* A nickname together with the story behind it */
+.sp-card.sp-nick-item {
+  --nick-glow: rgba(217, 150, 31, 0.13);
+  position: relative;
+  padding: 24px 22px 22px;
   text-align: left;
+  border-color: transparent;
+  background:
+    radial-gradient(95% 85% at 0% 0%, var(--nick-glow), transparent 62%),
+    var(--card);
 }
-.sp-nick-list {
+.sp-page[data-sp-theme='dark'] .sp-card.sp-nick-item {
+  --nick-glow: rgba(255, 210, 122, 0.12);
+}
+
+/* Hairline frame: gold at the top-left easing into violet at the bottom-right */
+.sp-nick-item::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(150deg, var(--gold), transparent 36%, transparent 64%, var(--b));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+@supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+  .sp-nick-item::before { display: none; }
+  .sp-card.sp-nick-item { border-color: var(--gold); }
+}
+
+/* Nickname (left) and its own little constellation (right) */
+.sp-nick-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sp-nick-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.02em 0.1em 0.16em 0.04em;
+  font: 600 clamp(32px, 10vw, 40px)/1.12 'Caveat', 'Segoe Script', cursive;
+  overflow-wrap: anywhere;
+  background: var(--g);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: sp-shine 6s linear infinite;
+}
+.sp-nick-sky {
+  flex: none;
+  width: clamp(70px, 22vw, 88px);
+  height: auto;
+  margin: -2px -4px 0 0;
+  overflow: visible;
+  color: var(--gold);
+  pointer-events: none;
+}
+.sp-page[data-sp-theme='dark'] .sp-nick-sky { filter: drop-shadow(0 0 4px rgba(255, 210, 122, 0.5)); }
+.sp-nick-sky polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.42;
+}
+.sp-nick-sky circle { fill: currentColor; opacity: 0.75; }
+.sp-nick-spark {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sp-nick-twinkle 4.8s ease-in-out infinite;
+}
+@keyframes sp-nick-twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.72); }
+}
+
+.sp-nick-rule {
+  display: block;
+  width: 40px;
+  height: 1px;
+  margin: 10px 0 14px;
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
+.sp-nick-why {
+  margin: 0;
+  font: italic 500 16.5px/1.7 'Playfair Display', Georgia, serif;
+  color: var(--ink);
+  opacity: 0.88;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+/* Admin row: who gave it + delete */
+.sp-nick-admin {
   display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font: 500 11.5px/1.3 'Poppins', system-ui, sans-serif;
+  color: var(--mut);
 }
+.sp-nick-admin b { font-weight: 600; color: var(--ink); }
+.sp-nick-admin .sp-nick-del {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 16px;
+}
+
+/* Nicknames without a story stay as compact chips */
+.sp-nick-card { text-align: left; }
+.sp-nick-list { display: flex; flex-wrap: wrap; gap: 9px; }
 .sp-nick-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
+  gap: 7px;
+  padding: 4px 16px 6px;
   border-radius: 99px;
-  font-size: 13.5px;
-  font-weight: 500;
   color: var(--ink);
   background: linear-gradient(135deg, rgba(110, 168, 255, 0.14), rgba(167, 139, 250, 0.16));
   border: 1px solid var(--gold);
   box-shadow: 0 4px 14px -8px var(--gold);
 }
+.sp-nick-chip::before { content: "✦"; font-size: 9px; color: var(--gold); }
+.sp-nick-txt { font: 600 22px/1.15 'Caveat', 'Segoe Script', cursive; }
 .sp-nick-by {
   font-size: 10px !important;
   letter-spacing: 0.04em !important;
@@ -918,8 +1042,28 @@
   line-height: 1;
   cursor: pointer;
 }
-.sp-nick-del:hover {
-  color: #ff7b84;
+.sp-nick-del:hover { color: #ff7b84; }
+.sp-nick-del:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Nickname composer: labelled fields + "why" counter */
+.sp-field { margin-top: 12px; }
+.sp-field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.sp-field-lb { font: 500 12.5px/1.3 'Poppins', system-ui, sans-serif; color: var(--ink); }
+.sp-field-lb em { margin-left: 6px; font-style: normal; font-weight: 400; color: var(--mut); }
+.sp-field-count { font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--mut); }
+.sp-field-count.warn { color: var(--c); }
+.sp-note-input.sp-nick-reason-input { min-height: 128px; resize: none; }
+.sp-note-input.sp-nick-input:focus-visible,
+.sp-note-input.sp-nick-reason-input:focus-visible {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(217, 150, 31, 0.2);
 }
 
 /* ---------- Yearbook Wall Reaction Section ---------- */
