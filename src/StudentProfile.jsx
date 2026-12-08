@@ -7,6 +7,28 @@ const PROFILE_FONTS =
 
 const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
+// Little hand-placed constellations: every nickname card gets one (picked from its id)
+const NICK_SKIES = [
+  { pts: [[6, 66], [30, 40], [54, 54], [82, 24], [106, 42], [134, 14]], big: [3, 5] },
+  { pts: [[8, 28], [34, 62], [62, 34], [90, 66], [118, 26], [142, 52]], big: [2, 4] },
+  { pts: [[6, 22], [30, 30], [54, 34], [78, 44], [84, 68], [118, 72], [124, 48], [78, 44]], big: [0, 5] },
+  { pts: [[10, 70], [40, 38], [70, 66], [40, 38], [88, 20], [120, 34], [138, 10]], big: [1, 4] },
+  { pts: [[8, 56], [28, 36], [52, 24], [80, 22], [108, 32], [130, 52]], big: [2, 4] },
+];
+
+const pickSky = (id) => {
+  const key = String(id);
+  let sum = 0;
+  for (let i = 0; i < key.length; i += 1) sum += key.charCodeAt(i);
+  return NICK_SKIES[sum % NICK_SKIES.length];
+};
+
+// 4-point sparkle centred on (x, y)
+const sparklePath = (x, y, r = 6) => {
+  const k = r * 0.3;
+  return `M${x} ${y - r}L${x + k} ${y - k}L${x + r} ${y}L${x + k} ${y + k}L${x} ${y + r}L${x - k} ${y + k}L${x - r} ${y}L${x - k} ${y - k}Z`;
+};
+
 const getPhotoUrl = (p) => {
   const u = p?.image_url || p?.photo_url || p?.avatar_url || p?.photo || p?.image;
   return typeof u === 'string' && u.trim() !== '' ? u.trim() : null;
@@ -231,6 +253,25 @@ export default function StudentProfile({
     () => nicknames.filter((n) => String(n.target_student_id) === String(person.id)),
     [nicknames, person.id]
   );
+
+  // ---- Nickname "why" (the reason behind a nickname) ----
+  const NICK_REASON_MAX = 200;
+  const [nicknameReason, setNicknameReason] = useState('');
+
+  // Nicknames that come with a story become cards; the rest stay as compact chips
+  const nicknameStories = useMemo(
+    () => studentNicknames.filter((n) => clean(n.reason)),
+    [studentNicknames]
+  );
+  const nicknamePlain = useMemo(
+    () => studentNicknames.filter((n) => !clean(n.reason)),
+    [studentNicknames]
+  );
+
+  // Start with an empty "why" whenever the page switches to another student
+  useEffect(() => {
+    setNicknameReason('');
+  }, [studentKey]);
 
   // All public classmate notes written on this student's wall
   const studentNotes = useMemo(
@@ -703,14 +744,21 @@ export default function StudentProfile({
   const handleNicknameSubmit = async (e) => {
     e.preventDefault();
     const trimmed = nicknameInput.trim();
+    const reason = nicknameReason.replace(/\s+/g, ' ').trim().slice(0, NICK_REASON_MAX);
     if (!currentUser || !trimmed || savingNickname) return;
 
     setSavingNickname(true);
     setComposerFeedback(null);
     try {
-      await onAddNickname?.(person.id, trimmed);
+      await onAddNickname?.(person.id, trimmed, reason);
       setNicknameInput('');
-      setComposerFeedback({ type: 'ok', text: 'Nickname added anonymously! 🏷️' });
+      setNicknameReason('');
+      setComposerFeedback({
+        type: 'ok',
+        text: reason
+          ? 'Nickname and its story added anonymously! 🏷️'
+          : 'Nickname added anonymously! 🏷️',
+      });
     } catch (err) {
       setComposerFeedback({
         type: 'err',
@@ -1556,34 +1604,96 @@ export default function StudentProfile({
           </section>
         )}
 
-        {/* Nicknames Section (Above Send Vibes — displays only given nicknames) */}
+        {/* Nicknames Section (Above Send Vibes) — each nickname with the story behind it */}
         {studentNicknames.length > 0 && (
           <section className="rv">
             <h2>
               <b>{nextSecNum()}</b>Nicknames
             </h2>
-            <div className="sp-card sp-nick-card">
-              <div className="sp-nick-list">
-                {studentNicknames.map((n) => (
-                  <span className="sp-nick-chip" key={n.id}>
-                    <span>{n.nickname}</span>
-                    {isAdmin && n.authorName && (
-                      <small className="sp-nick-by">by {n.authorName}</small>
-                    )}
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        className="sp-nick-del"
-                        onClick={() => onDeleteNickname?.(n.id)}
-                        aria-label={`Delete nickname ${n.nickname}`}
-                        title="Remove nickname"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
+            <p className="sp-nick-intro">What the batch calls {firstName}, and why.</p>
+
+            <div className="sp-nick-wrap">
+              {nicknameStories.length > 0 && (
+                <div className="sp-nick-stories">
+                  {nicknameStories.map((n, i) => {
+                    const sky = pickSky(n.id);
+                    return (
+                      <article className="sp-card sp-nick-item" key={n.id}>
+                        <div className="sp-nick-head">
+                          <h3 className="sp-nick-name">{n.nickname}</h3>
+                          <svg className="sp-nick-sky" viewBox="0 0 150 90" aria-hidden="true">
+                            <polyline points={sky.pts.map((p) => p.join(',')).join(' ')} />
+                            {sky.pts.map(([x, y], k) =>
+                              sky.big.includes(k) ? (
+                                <path
+                                  key={k}
+                                  className="sp-nick-spark"
+                                  d={sparklePath(x, y)}
+                                  style={{ animationDelay: `${(i + k) * 0.8}s` }}
+                                />
+                              ) : (
+                                <circle key={k} cx={x} cy={y} r="1.9" />
+                              )
+                            )}
+                          </svg>
+                        </div>
+
+                        <span className="sp-nick-rule" aria-hidden="true" />
+                        <p className="sp-nick-why">{clean(n.reason)}</p>
+
+                        {isAdmin && (
+                          <div className="sp-nick-admin">
+                            <span>
+                              {n.authorName ? (
+                                <>
+                                  Given by <b>{n.authorName}</b>
+                                </>
+                              ) : (
+                                'Anonymous'
+                              )}
+                            </span>
+                            <button
+                              type="button"
+                              className="sp-nick-del"
+                              onClick={() => onDeleteNickname?.(n.id)}
+                              aria-label={`Delete nickname ${n.nickname}`}
+                              title="Remove nickname"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              {nicknamePlain.length > 0 && (
+                <div className="sp-card sp-nick-card">
+                  <div className="sp-nick-list">
+                    {nicknamePlain.map((n) => (
+                      <span className="sp-nick-chip" key={n.id}>
+                        <span className="sp-nick-txt">{n.nickname}</span>
+                        {isAdmin && n.authorName && (
+                          <small className="sp-nick-by">by {n.authorName}</small>
+                        )}
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            className="sp-nick-del"
+                            onClick={() => onDeleteNickname?.(n.id)}
+                            aria-label={`Delete nickname ${n.nickname}`}
+                            title="Remove nickname"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -1733,19 +1843,56 @@ export default function StudentProfile({
                   <small className="sp-anon-hint">
                     Posted anonymously — your name will not be shown
                   </small>
-                  <input
-                    ref={nickInputRef}
-                    type="text"
-                    maxLength={40}
-                    autoFocus
-                    className="sp-note-input sp-nick-input"
-                    placeholder={`Give ${firstName} a nickname…`}
-                    value={nicknameInput}
-                    onChange={(e) => {
-                      setNicknameInput(e.target.value);
-                      if (composerFeedback) setComposerFeedback(null);
-                    }}
-                  />
+
+                  <div className="sp-field">
+                    <div className="sp-field-row">
+                      <label className="sp-field-lb" htmlFor="sp-nick-name">
+                        Nickname
+                      </label>
+                    </div>
+                    <input
+                      id="sp-nick-name"
+                      ref={nickInputRef}
+                      type="text"
+                      maxLength={40}
+                      autoFocus
+                      className="sp-note-input sp-nick-input"
+                      placeholder={`Give ${firstName} a nickname…`}
+                      value={nicknameInput}
+                      onChange={(e) => {
+                        setNicknameInput(e.target.value);
+                        if (composerFeedback) setComposerFeedback(null);
+                      }}
+                    />
+                  </div>
+
+                  <div className="sp-field">
+                    <div className="sp-field-row">
+                      <label className="sp-field-lb" htmlFor="sp-nick-reason">
+                        Why this nickname? <em>optional</em>
+                      </label>
+                      <span
+                        className={`sp-field-count ${
+                          NICK_REASON_MAX - nicknameReason.length <= 20 ? 'warn' : ''
+                        }`}
+                      >
+                        {nicknameReason.length}/{NICK_REASON_MAX}
+                      </span>
+                    </div>
+                    <textarea
+                      id="sp-nick-reason"
+                      rows={4}
+                      maxLength={NICK_REASON_MAX}
+                      className="sp-note-input sp-nick-reason-input"
+                      placeholder="Tell the story behind it: a funny moment, a habit, an inside joke…"
+                      value={nicknameReason}
+                      onChange={(e) => {
+                        setNicknameReason(e.target.value);
+                        if (composerFeedback) setComposerFeedback(null);
+                      }}
+                    />
+                  </div>
+
                   <button
                     type="submit"
                     className="sp-pill-btn sp-post-btn"
