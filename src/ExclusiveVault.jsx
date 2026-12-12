@@ -21,6 +21,7 @@ const buildStudentForm = (user) => ({
   instagram: clean(user?.instagram),
   class: clean(user?.class),
   section: clean(user?.section),
+  birthday: clean(user?.birthday).slice(0, 10),
   roll_no:
     user?.roll_no !== null && user?.roll_no !== undefined
       ? String(user.roll_no).replace(/\.0$/, '')
@@ -204,8 +205,10 @@ export default function ExclusiveVault({
   confessions = [],
   activityLogs,
   initialTab = 'confessions',
+  unreadInboxCount = 0,
   onOpenProfile,
   onOpenExclusive,
+  onOpenInbox,
   onUpdateProfile,
   onCreateSubmission,
   onCreateConfession,
@@ -318,6 +321,7 @@ export default function ExclusiveVault({
 
         const payload = {
           ...form,
+          birthday: clean(form.birthday) || null,
           roll_no: parsedRoll,
         };
 
@@ -396,6 +400,13 @@ export default function ExclusiveVault({
             onClick={() => onOpenExclusive?.()}
           >
             ✨ Exclusive
+          </button>
+          <button
+            type="button"
+            className="ms-pill"
+            onClick={() => onOpenInbox?.()}
+          >
+            📩 Inbox{unreadInboxCount > 0 ? ` (${unreadInboxCount})` : ''}
           </button>
         </div>
 
@@ -1152,9 +1163,24 @@ export default function ExclusiveVault({
               </div>
             </div>
 
-            <div className="field">
-              <label>Roll No.</label>
+            <div className="field birthday-field">
+              <label htmlFor="edit-birthday">🎂 Add Your Birthday</label>
               <input
+                id="edit-birthday"
+                type="date"
+                className="edit-input"
+                value={form.birthday}
+                onChange={setField('birthday')}
+              />
+              <small className="field-hint">
+                Friends who like your profile will get a birthday reminder in their Inbox.
+              </small>
+            </div>
+
+            <div className="field">
+              <label htmlFor="edit-roll-no">Roll No.</label>
+              <input
+                id="edit-roll-no"
                 type="text"
                 className="edit-input"
                 placeholder="e.g. 14"

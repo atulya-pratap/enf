@@ -5,6 +5,7 @@ import TeacherProfile from './TeacherProfile.jsx';
 import LoginPage from './LoginPage.jsx';
 import ExclusiveVault from './ExclusiveVault.jsx';
 import ExclusiveInsights from './ExclusiveInsights.jsx';
+import InboxPage from './InboxPage.jsx';
 import './App.css';
 
 // Publishable key: safe to ship, but keep Row Level Security ON (public = read-only) for the student table.
@@ -416,6 +417,9 @@ export default function App() {
   const [profileNotesData, setProfileNotesData] = useState([]);
   const [profileLikesData, setProfileLikesData] = useState([]);
   const [profileVibesData, setProfileVibesData] = useState([]);
+  const [directMessagesData, setDirectMessagesData] = useState([]);
+  const [announcementsData, setAnnouncementsData] = useState([]);
+  const [seenNotifIds, setSeenNotifIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [peopleTab, setPeopleTab] = useState('students'); // 'students' (default) | 'all' | 'teachers'
@@ -511,7 +515,8 @@ export default function App() {
   const isProfile = hash.startsWith('profile/');
   const isTeacherProfile = hash.startsWith('teacher/');
   const isExclusive = hash === 'exclusive' || hash === 'vault/wrapped';
-  const isVault = !isExclusive && (hash === 'vault' || hash.startsWith('vault/'));
+  const isInbox = hash === 'inbox';
+  const isVault = !isExclusive && !isInbox && (hash === 'vault' || hash.startsWith('vault/'));
   const vaultTab = hash.startsWith('vault/') ? hash.slice('vault/'.length) : 'confessions';
   const profileSlug = isProfile ? decodeURIComponent(hash.slice('profile/'.length)) : null;
   const teacherSlug = isTeacherProfile ? decodeURIComponent(hash.slice('teacher/'.length)) : null;
@@ -521,19 +526,21 @@ export default function App() {
       ? 'teacher-profile'
       : hash === 'login'
         ? 'login'
-        : isExclusive
-          ? 'exclusive'
-          : isVault
-            ? 'vault'
-            : hash === 'people'
-              ? 'people'
-              : hash === 'all-stories'
-                ? 'all-stories'
-                : hash === 'all-photos'
-                  ? 'all-photos'
-                  : hash === 'all-creative'
-                    ? 'all-creative'
-                    : 'home';
+        : isInbox
+          ? 'inbox'
+          : isExclusive
+            ? 'exclusive'
+            : isVault
+              ? 'vault'
+              : hash === 'people'
+                ? 'people'
+                : hash === 'all-stories'
+                  ? 'all-stories'
+                  : hash === 'all-photos'
+                    ? 'all-photos'
+                    : hash === 'all-creative'
+                      ? 'all-creative'
+                      : 'home';
 
   useEffect(() => {
     if (page === 'profile' || page === 'teacher-profile') return undefined;
@@ -545,6 +552,7 @@ export default function App() {
       page === 'login' ||
       page === 'vault' ||
       page === 'exclusive' ||
+      page === 'inbox' ||
       !hash ||
       hash === 'top'
     ) {
@@ -763,6 +771,48 @@ export default function App() {
       }
     })();
   }, [currentUserId, currentUserRole]);
+
+  // Load seen notification IDs + Direct Messages & Announcements when logged in
+  useEffect(() => {
+    if (!currentUserId) {
+      setDirectMessagesData([]);
+      setAnnouncementsData([]);
+      setSeenNotifIds([]);
+      return;
+    }
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(`chronicle_seen_${currentUserId}`) || '[]');
+      if (Array.isArray(saved)) setSeenNotifIds(saved);
+    } catch {
+      setSeenNotifIds([]);
+    }
+
+    const myIdStr = String(currentUserId);
+    (async () => {
+      try {
+        const [dmRes, annRes] = await Promise.all([
+          supabase
+            .from('direct_messages')
+            .select('id, sender_id, recipient_id, message, is_read, created_at')
+            .or(`recipient_id.eq.${myIdStr},sender_id.eq.${myIdStr}`)
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('announcements')
+            .select('id, title, body, author_id, author_name, pinned, created_at')
+            .order('created_at', { ascending: false }),
+        ]);
+        if (!dmRes.error && Array.isArray(dmRes.data)) {
+          setDirectMessagesData(dmRes.data);
+        }
+        if (!annRes.error && Array.isArray(annRes.data)) {
+          setAnnouncementsData(annRes.data);
+        }
+      } catch (err) {
+        console.error('Could not load inbox data:', err);
+      }
+    })();
+  }, [currentUserId]);
 
   // Resolve sender names for nicknames ONLY when isAdmin is true
   const resolvedNicknames = useMemo(() => {
@@ -1087,6 +1137,8 @@ export default function App() {
       document.title = `Write & Edit · ${m.brand}`;
     } else if (page === 'exclusive') {
       document.title = `Exclusive Insights · ${m.brand}`;
+    } else if (page === 'inbox') {
+      document.title = `Inbox · ${m.brand}`;
     } else if (page === 'all-stories') {
       document.title = `All Stories · ${m.brand}`;
     } else if (page === 'all-photos') {
@@ -1152,7 +1204,7 @@ export default function App() {
         meta: { teacher_name: validTeacher.name, role: 'teacher' },
       });
       say(`Welcome, ${validTeacher.name}! 🎓`);
-      window.location.hash = isExclusive ? 'exclusive' : 'vault/edit';
+      window.location.hash = isInbox ? 'inbox' : isExclusive ? 'exclusive' : 'vault/edit';
       return;
     }
 
@@ -1197,7 +1249,7 @@ export default function App() {
       },
     });
     say(`Welcome back, ${validRecord.name.split(' ')[0]}! ✨`);
-    window.location.hash = isExclusive ? 'exclusive' : 'vault';
+    window.location.hash = isInbox ? 'inbox' : isExclusive ? 'exclusive' : 'vault';
   };
 
   const handleLogout = useCallback(() => {
@@ -1206,6 +1258,7 @@ export default function App() {
     setCurrentUserId('');
     setCurrentUserRole('student');
     setConfessionsData([]);
+    setDirectMessagesData([]);
     setUserMenuOpen(false);
     try {
       localStorage.removeItem(SESSION_KEY);
@@ -1214,7 +1267,8 @@ export default function App() {
     say('Signed out');
     if (
       window.location.hash.startsWith('#vault') ||
-      window.location.hash.startsWith('#exclusive')
+      window.location.hash.startsWith('#exclusive') ||
+      window.location.hash.startsWith('#inbox')
     ) {
       window.location.hash = 'top';
     }
@@ -1484,6 +1538,186 @@ export default function App() {
     say('Deleted');
   };
 
+  const handleSendDirectMessage = async (recipientId, rawText) => {
+    if (!currentUser) throw new Error('Please log in first.');
+    const cleanMsg = String(rawText || '').trim().slice(0, 1000);
+    if (!cleanMsg) return;
+
+    const rowToInsert = {
+      sender_id: String(currentUser.id),
+      recipient_id: String(recipientId),
+      message: cleanMsg,
+    };
+
+    const { data, error } = await supabase
+      .from('direct_messages')
+      .insert([rowToInsert])
+      .select('id, sender_id, recipient_id, message, is_read, created_at')
+      .single();
+
+    if (error) {
+      console.error('Supabase direct message error:', error);
+      throw new Error(error.message || 'Could not send message.');
+    }
+
+    if (data) {
+      setDirectMessagesData((prev) => [data, ...prev]);
+    }
+    trackActivity('direct_message_sent', {
+      targetStudentId: recipientId,
+      meta: { length: cleanMsg.length },
+    });
+    say('Message sent to Inbox! 📩');
+  };
+
+  const handleMarkMessageRead = async (messageId) => {
+    if (!currentUser) return;
+    setDirectMessagesData((prev) =>
+      prev.map((m) => (String(m.id) === String(messageId) ? { ...m, is_read: true } : m))
+    );
+    await supabase.from('direct_messages').update({ is_read: true }).eq('id', messageId);
+  };
+
+  const handleDeleteDirectMessage = async (messageId) => {
+    if (!currentUser) return;
+    const { error } = await supabase.from('direct_messages').delete().eq('id', messageId);
+    if (error) {
+      say(`Could not delete: ${error.message}`);
+      return;
+    }
+    setDirectMessagesData((prev) => prev.filter((m) => String(m.id) !== String(messageId)));
+    say('Message deleted');
+  };
+
+  const markNotifsSeen = useCallback(
+    (ids = []) => {
+      if (!currentUserId || !ids.length) return;
+      setSeenNotifIds((prev) => {
+        const merged = [...new Set([...prev, ...ids])];
+        try {
+          localStorage.setItem(`chronicle_seen_${currentUserId}`, JSON.stringify(merged));
+        } catch {}
+        return merged;
+      });
+    },
+    [currentUserId]
+  );
+
+  const handleMarkAllInboxRead = async (seenIdsToMark = []) => {
+    if (!currentUser) return;
+    markNotifsSeen(seenIdsToMark);
+    const unreadIds = directMessagesData
+      .filter((m) => String(m.recipient_id) === String(currentUser.id) && !m.is_read)
+      .map((m) => m.id);
+    if (unreadIds.length > 0) {
+      setDirectMessagesData((prev) =>
+        prev.map((m) =>
+          unreadIds.includes(m.id) ? { ...m, is_read: true } : m
+        )
+      );
+      await supabase.from('direct_messages').update({ is_read: true }).in('id', unreadIds);
+    }
+    say('All caught up! ✓');
+  };
+
+  const handleCreateAnnouncement = async ({ title, body, pinned }) => {
+    if (!isAdmin || !currentUser) return;
+    const { data, error } = await supabase
+      .from('announcements')
+      .insert([
+        {
+          title,
+          body,
+          pinned: Boolean(pinned),
+          author_id: String(currentUser.id),
+          author_name: currentUser.name,
+        },
+      ])
+      .select('id, title, body, author_id, author_name, pinned, created_at')
+      .single();
+
+    if (error) {
+      say(`Could not post announcement: ${error.message}`);
+      throw error;
+    }
+    if (data) {
+      setAnnouncementsData((prev) => [data, ...prev]);
+      say('Announcement sent to everyone’s Inbox! 📢');
+    }
+  };
+
+  const unreadInboxCount = useMemo(() => {
+    if (!currentUser) return 0;
+    const myId = String(currentUser.id);
+    const seenSet = new Set(seenNotifIds);
+
+    const unreadDms = directMessagesData.filter(
+      (m) => String(m.recipient_id) === myId && !m.is_read
+    ).length;
+
+    const unreadLikes = profileLikesData.filter(
+      (l) =>
+        String(l.target_student_id) === myId &&
+        String(l.liker_student_id) !== myId &&
+        !seenSet.has(`like-${l.id}`)
+    ).length;
+
+    const unreadNotes = profileNotesData.filter(
+      (n) =>
+        String(n.target_student_id) === myId &&
+        String(n.author_student_id) !== myId &&
+        !seenSet.has(`note-${n.id}`)
+    ).length;
+
+    const unreadNicks = nicknamesData.filter(
+      (nk) => String(nk.target_student_id) === myId && !seenSet.has(`nick-${nk.id}`)
+    ).length;
+
+    const unreadAnns = announcementsData.filter((a) => !seenSet.has(`ann-${a.id}`)).length;
+
+    // Upcoming birthdays within 30 days for liked profiles
+    const byId = new Map();
+    peopleData.forEach((s) => byId.set(String(s.id), s));
+    teachersData.forEach((t) => byId.set(`teacher-${t.id}`, t));
+
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const likedTargets = new Set(
+      profileLikesData
+        .filter((l) => String(l.liker_student_id) === myId && String(l.target_student_id) !== myId)
+        .map((l) => String(l.target_student_id))
+    );
+    let unreadBdays = 0;
+    likedTargets.forEach((tid) => {
+      const p = byId.get(tid);
+      const raw = String(p?.birthday || '').trim();
+      const parts = raw.split('-');
+      if (parts.length < 3) return;
+      const month = Number(parts[1]);
+      const day = Number(parts[2].slice(0, 2));
+      if (!month || !day) return;
+      let next = new Date(now.getFullYear(), month - 1, day);
+      if (next < today) next = new Date(now.getFullYear() + 1, month - 1, day);
+      const days = Math.round((next - today) / (1000 * 60 * 60 * 24));
+      const lbl = next.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      if (days <= 30 && !seenSet.has(`bday-${tid}-${lbl}`)) {
+        unreadBdays += 1;
+      }
+    });
+
+    return unreadDms + unreadLikes + unreadNotes + unreadNicks + unreadAnns + unreadBdays;
+  }, [
+    currentUser,
+    seenNotifIds,
+    directMessagesData,
+    profileLikesData,
+    profileNotesData,
+    nicknamesData,
+    announcementsData,
+    peopleData,
+    teachersData,
+  ]);
+
   const handleToggleProfileLike = async (targetStudentId, forceLikeOnly = false) => {
     if (!currentUser) return;
     const targetId = String(targetStudentId);
@@ -1702,6 +1936,7 @@ export default function App() {
         onDeleteNickname={handleDeleteNickname}
         onAddNote={handleCreateProfileNote}
         onDeleteNote={handleDeleteProfileNote}
+        onSendMessage={handleSendDirectMessage}
         onToggleTheme={toggleTheme}
         onOpenMyProfile={() => currentUser && openProfile(currentUser, 'my_profile_menu')}
         onOpenVault={(tabName) => {
@@ -1710,6 +1945,10 @@ export default function App() {
         onOpenExclusive={() => {
           window.location.hash = 'exclusive';
         }}
+        onOpenInbox={() => {
+          window.location.hash = 'inbox';
+        }}
+        unreadInboxCount={unreadInboxCount}
         onOpenPeople={() => {
           window.location.hash = 'people';
         }}
@@ -1745,6 +1984,7 @@ export default function App() {
         onDeleteNickname={handleDeleteNickname}
         onAddNote={handleCreateProfileNote}
         onDeleteNote={handleDeleteProfileNote}
+        onSendMessage={handleSendDirectMessage}
         onTrackActivity={trackActivity}
         onToggleTheme={toggleTheme}
         onOpenMyProfile={() => currentUser && openProfile(currentUser, 'my_profile_menu')}
@@ -1754,6 +1994,10 @@ export default function App() {
         onOpenExclusive={() => {
           window.location.hash = 'exclusive';
         }}
+        onOpenInbox={() => {
+          window.location.hash = 'inbox';
+        }}
+        unreadInboxCount={unreadInboxCount}
         onOpenPeople={() => {
           window.location.hash = 'people';
         }}
@@ -1816,6 +2060,11 @@ export default function App() {
             <a href={currentUser ? '#exclusive' : '#login'} className={page === 'exclusive' ? 'on' : ''}>
               {currentUser ? 'Exclusive ✨' : 'Exclusive 🔒'}
             </a>
+            {currentUser && (
+              <a href="#inbox" className={page === 'inbox' ? 'on' : ''}>
+                Inbox{unreadInboxCount > 0 ? ` (${unreadInboxCount})` : ''}
+              </a>
+            )}
           </nav>
 
           {/* Theme Button on Left, PFP / Login on Right */}
@@ -1850,7 +2099,13 @@ export default function App() {
                   ) : (
                     <span>{currentUser.name.charAt(0).toUpperCase()}</span>
                   )}
-                  <i className="pfp-dot" aria-hidden="true" />
+                  {unreadInboxCount > 0 ? (
+                    <span className="pfp-unread-badge" aria-label={`${unreadInboxCount} unread notifications`}>
+                      {unreadInboxCount > 9 ? '9+' : unreadInboxCount}
+                    </span>
+                  ) : (
+                    <i className="pfp-dot" aria-hidden="true" />
+                  )}
                 </button>
 
                 {userMenuOpen && (
@@ -1867,7 +2122,7 @@ export default function App() {
                         <strong>{currentUser.name}</strong>
                         <div className="ud-badges">
                           {currentUser.isTeacher ? (
-                            <span className="ud-pill house-shivalik">
+                            <span className={`ud-pill ${getHouseClass(currentUser.house) || 'house-aravali'}`}>
                               🎓 {currentUser.subject || 'Faculty'}
                             </span>
                           ) : (
@@ -1934,7 +2189,26 @@ export default function App() {
                         <span className="ud-ico">✨</span>
                         <span className="ud-txt">
                           <b>Exclusive Insights</b>
-                          <small>Batch Wrapped, Maggi index &amp; similarity</small>
+                          <small>Top profiles, Maggi index &amp; similarity</small>
+                        </span>
+                        <span className="ud-arr">›</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ud-item"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          window.location.hash = 'inbox';
+                        }}
+                      >
+                        <span className="ud-ico">📩</span>
+                        <span className="ud-txt">
+                          <b>
+                            Inbox{unreadInboxCount > 0 ? ` (${unreadInboxCount})` : ''}
+                          </b>
+                          <small>Messages, likes, birthdays &amp; news</small>
                         </span>
                         <span className="ud-arr">›</span>
                       </button>
@@ -1993,6 +2267,44 @@ export default function App() {
           onLoginSuccess={handleLoginSuccess}
           onBack={() => { window.location.hash = 'top'; }}
         />
+      ) : page === 'inbox' ? (
+        currentUser ? (
+          <InboxPage
+            currentUser={currentUser}
+            isAdmin={isAdmin}
+            students={people}
+            teachers={teachers}
+            directMessages={directMessagesData}
+            announcements={announcementsData}
+            likes={profileLikesData}
+            vibes={profileVibesData}
+            notes={resolvedProfileNotes}
+            nicknames={resolvedNicknames}
+            seenIds={seenNotifIds}
+            onMarkSeen={markNotifsSeen}
+            onMarkMessageRead={handleMarkMessageRead}
+            onMarkAllRead={handleMarkAllInboxRead}
+            onSendMessage={handleSendDirectMessage}
+            onDeleteMessage={handleDeleteDirectMessage}
+            onCreateAnnouncement={handleCreateAnnouncement}
+            onOpenProfile={(student) => openProfile(student, 'inbox')}
+            onOpenTeacherProfile={(mentor) => openTeacherProfile(mentor, 'inbox')}
+            onOpenWriteStudio={(tabName) => {
+              window.location.hash = tabName ? `vault/${tabName}` : currentUser.isTeacher ? 'vault/edit' : 'vault';
+            }}
+            onOpenExclusive={() => { window.location.hash = 'exclusive'; }}
+            onLogout={handleLogout}
+            onBack={() => { window.location.hash = 'top'; }}
+          />
+        ) : (
+          <LoginPage
+            students={peopleData}
+            teachers={teachersData}
+            loading={loading}
+            onLoginSuccess={handleLoginSuccess}
+            onBack={() => { window.location.hash = 'top'; }}
+          />
+        )
       ) : page === 'exclusive' ? (
         currentUser ? (
           <ExclusiveInsights
@@ -2003,12 +2315,15 @@ export default function App() {
             likes={profileLikesData}
             vibes={profileVibesData}
             nicknames={resolvedNicknames}
+            notes={resolvedProfileNotes}
             confessions={confessionsData}
+            unreadInboxCount={unreadInboxCount}
             onOpenProfile={(student) => openProfile(student, 'exclusive')}
             onOpenTeacherProfile={(mentor) => openTeacherProfile(mentor, 'exclusive')}
             onOpenWriteStudio={(tabName) => {
               window.location.hash = tabName ? `vault/${tabName}` : currentUser.isTeacher ? 'vault/edit' : 'vault';
             }}
+            onOpenInbox={() => { window.location.hash = 'inbox'; }}
             onBack={() => { window.location.hash = 'top'; }}
           />
         ) : (
@@ -2029,8 +2344,10 @@ export default function App() {
             confessions={confessionsData}
             activityLogs={activityLogs}
             initialTab={vaultTab}
+            unreadInboxCount={unreadInboxCount}
             onOpenProfile={(student) => openProfile(student, 'vault')}
             onOpenExclusive={() => { window.location.hash = 'exclusive'; }}
+            onOpenInbox={() => { window.location.hash = 'inbox'; }}
             onUpdateProfile={handleUpdateOwnProfile}
             onCreateSubmission={handleCreateSubmission}
             onCreateConfession={handleCreateConfession}
@@ -2397,6 +2714,9 @@ export default function App() {
                     <a className="btn solid small" href="#exclusive">
                       Exclusive ✨
                     </a>
+                    <a className="btn small" href="#inbox">
+                      📩 Inbox{unreadInboxCount > 0 ? ` (${unreadInboxCount})` : ''}
+                    </a>
                   </div>
                 </div>
               ) : (
@@ -2404,7 +2724,7 @@ export default function App() {
                   <div>
                     <span className="vip-tag">🔒 Batch 2025-27 Exclusive</span>
                     <strong>Student or Faculty at JNV Varanasi?</strong>
-                    <p>Log in with your assigned keyword to unlock Write &amp; Edit and Exclusive Batch Insights.</p>
+                    <p>Log in with your assigned keyword to unlock Write &amp; Edit, Exclusive Insights, and your Inbox.</p>
                   </div>
                   <a className="btn small" href="#login">Login →</a>
                 </div>
@@ -2421,7 +2741,12 @@ export default function App() {
                 </li>
                 <li>
                   <a href={currentUser ? '#exclusive' : '#login'}>
-                    <b>20</b>{currentUser ? 'Exclusive Insights — Wrapped, Maggi & Matches ✨' : 'Exclusive Insights (Members Only 🔒)'}
+                    <b>20</b>{currentUser ? 'Exclusive Insights — Top Profiles, Maggi & Matches ✨' : 'Exclusive Insights (Members Only 🔒)'}
+                  </a>
+                </li>
+                <li>
+                  <a href={currentUser ? '#inbox' : '#login'}>
+                    <b>21</b>{currentUser ? `Your Inbox & Birthdays${unreadInboxCount > 0 ? ` (${unreadInboxCount} new)` : ''} 📩` : 'Inbox & Notifications (Members Only 🔒)'}
                   </a>
                 </li>
               </ul>
@@ -2660,6 +2985,7 @@ export default function App() {
             {links.slice(1).map(navLink)}
             <a href={currentUser ? '#vault' : '#login'}>{currentUser ? 'Write & Edit' : 'Login'}</a>
             {currentUser && <a href="#exclusive">Exclusive</a>}
+            {currentUser && <a href="#inbox">Inbox</a>}
           </nav>
           <p className="fine">{m.finePrint}</p>
         </div>
@@ -2683,8 +3009,8 @@ export default function App() {
         })}
         <a
           href={currentUser ? '#vault' : '#login'}
-          className={page === 'vault' || page === 'exclusive' || page === 'login' ? 'on' : ''}
-          aria-current={page === 'vault' || page === 'exclusive' || page === 'login' ? 'page' : undefined}
+          className={page === 'vault' || page === 'exclusive' || page === 'inbox' || page === 'login' ? 'on' : ''}
+          aria-current={page === 'vault' || page === 'exclusive' || page === 'inbox' || page === 'login' ? 'page' : undefined}
         >
           <DockIcon name="Vault" />
           <span>{currentUser ? 'Studio' : 'Login'}</span>

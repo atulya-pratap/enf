@@ -150,10 +150,13 @@ export default function StudentProfile({
   onDeleteNickname,
   onAddNote,
   onDeleteNote,
+  onSendMessage,
   onToggleTheme,
   onOpenMyProfile,
   onOpenVault,
   onOpenExclusive,
+  onOpenInbox,
+  unreadInboxCount = 0,
   onOpenPeople,
   onOpenLogin,
   onLogout,
@@ -167,6 +170,7 @@ export default function StudentProfile({
   const userMenuRef = useRef(null);
   const noteInputRef = useRef(null);
   const nickInputRef = useRef(null);
+  const msgInputRef = useRef(null);
   const lastAvatarTapRef = useRef(0);
   const singleTapTimerRef = useRef(null);
   const vibeStepRef = useRef({ heart: 0, sparkle: 0, rocket: 0, noodle: 0 });
@@ -195,6 +199,8 @@ export default function StudentProfile({
   const [nicknameInput, setNicknameInput] = useState('');
   const [savingNickname, setSavingNickname] = useState(false);
   const [savingNote, setSavingNote] = useState(false);
+  const [messageText, setMessageText] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
   const [composerFeedback, setComposerFeedback] = useState(null);
   const [noteText, setNoteText] = useState('');
 
@@ -739,6 +745,32 @@ export default function StudentProfile({
       noteInputRef.current?.focus();
     } else if (mode === 'nickname') {
       nickInputRef.current?.focus();
+    } else if (mode === 'message') {
+      msgInputRef.current?.focus();
+    }
+  };
+
+  const handleSendMessageSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = messageText.trim();
+    if (!currentUser || !trimmed || sendingMessage) return;
+
+    setSendingMessage(true);
+    setComposerFeedback(null);
+    try {
+      await onSendMessage?.(person.id, trimmed);
+      setMessageText('');
+      setComposerFeedback({
+        type: 'ok',
+        text: `Private message sent to ${firstName}'s Inbox! 📩`,
+      });
+    } catch (err) {
+      setComposerFeedback({
+        type: 'err',
+        text: err?.message || 'Could not send message.',
+      });
+    } finally {
+      setSendingMessage(false);
     }
   };
 
@@ -799,6 +831,14 @@ export default function StudentProfile({
   const roll = getRoll(person);
   const house = clean(person.house);
   const insta = parseInstagram(person.instagram);
+  const birthdayLabel = (() => {
+    const raw = clean(person.birthday);
+    if (!raw) return '';
+    const d = new Date(`${raw.slice(0, 10)}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  })();
+  const isViewingSelf = Boolean(currentUser && String(currentUser.id) === String(person.id));
 
   // "pfp emoji" revolves around PFP, qt_emoji sits above favourite quote
   const pfpOrbitEmoji = clean(person['pfp emoji']) || '🌕';
@@ -1006,6 +1046,23 @@ export default function StudentProfile({
                       className="sp-dd-item"
                       onClick={() => {
                         setUserMenuOpen(false);
+                        onOpenInbox?.();
+                      }}
+                    >
+                      <span className="sp-dd-ico">📩</span>
+                      <span className="sp-dd-txt">
+                        <b>Inbox{unreadInboxCount > 0 ? ` (${unreadInboxCount})` : ''}</b>
+                        <small>Messages, likes, birthdays &amp; news</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
                         onOpenPeople?.();
                       }}
                     >
@@ -1197,6 +1254,13 @@ export default function StudentProfile({
               <small>House</small>
               <strong>{house || 'JNV'}</strong>
             </div>
+            {birthdayLabel && (
+              <div className="sp-card sp-tile" style={{ gridColumn: '1 / -1' }}>
+                <em>🎂</em>
+                <small>Birthday</small>
+                <strong>{birthdayLabel}</strong>
+              </div>
+            )}
           </div>
         </section>
 
@@ -1745,7 +1809,7 @@ export default function StudentProfile({
                 className="sp-pen-btn"
                 onClick={() => {
                   setComposerOpen(true);
-                  setComposerMode(null);
+                  setComposerMode('note');
                   setComposerFeedback(null);
                 }}
                 aria-label="Write a note or nickname"
@@ -1766,6 +1830,19 @@ export default function StudentProfile({
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
                 </svg>
               </button>
+              {!isViewingSelf && (
+                <button
+                  type="button"
+                  className="sp-pill-btn sp-msg-quick-btn"
+                  onClick={() => {
+                    setComposerOpen(true);
+                    setComposerMode('message');
+                    setComposerFeedback(null);
+                  }}
+                >
+                  💬 Message {firstName}
+                </button>
+              )}
             </div>
           ) : currentUser ? (
             <div className="sp-card sp-note-form">
@@ -1787,7 +1864,11 @@ export default function StudentProfile({
                 </button>
               </div>
 
-              <div className="sp-mode-tabs" role="group" aria-label="Choose Notes or Nicknames">
+              <div
+                className={`sp-mode-tabs ${!isViewingSelf ? 'sp-mode-tabs-3' : ''}`}
+                role="group"
+                aria-label="Choose Notes, Nicknames, or Direct Message"
+              >
                 <button
                   type="button"
                   className={`sp-mode-btn ${composerMode === 'note' ? 'on' : ''}`}
@@ -1802,6 +1883,15 @@ export default function StudentProfile({
                 >
                   Nicknames
                 </button>
+                {!isViewingSelf && (
+                  <button
+                    type="button"
+                    className={`sp-mode-btn ${composerMode === 'message' ? 'on' : ''}`}
+                    onClick={() => handleSelectComposerMode('message')}
+                  >
+                    💬 Message
+                  </button>
+                )}
               </div>
 
               {composerMode === 'note' && (
@@ -1889,6 +1979,34 @@ export default function StudentProfile({
                     disabled={savingNickname || !nicknameInput.trim()}
                   >
                     {savingNickname ? 'Posting…' : 'Post Nickname'}
+                  </button>
+                </form>
+              )}
+
+              {composerMode === 'message' && !isViewingSelf && (
+                <form className="sp-composer-body" onSubmit={handleSendMessageSubmit}>
+                  <small className="sp-anon-hint">
+                    Private message — delivered straight to {firstName}’s Inbox (only they can read it)
+                  </small>
+                  <textarea
+                    ref={msgInputRef}
+                    rows={3}
+                    maxLength={1000}
+                    autoFocus
+                    className="sp-note-input"
+                    placeholder={`Write a personal message for ${firstName}…`}
+                    value={messageText}
+                    onChange={(e) => {
+                      setMessageText(e.target.value);
+                      if (composerFeedback) setComposerFeedback(null);
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="sp-pill-btn sp-post-btn"
+                    disabled={sendingMessage || !messageText.trim()}
+                  >
+                    {sendingMessage ? 'Sending…' : `Send to ${firstName}’s Inbox 📩`}
                   </button>
                 </form>
               )}

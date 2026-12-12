@@ -7,6 +7,30 @@ const getPhotoUrl = (p) => {
   return typeof u === 'string' && u.trim() !== '' ? u.trim() : null;
 };
 
+const getHouseClass = (house) => {
+  const h = clean(house).toLowerCase();
+  if (h.includes('aravali')) return 'house-aravali';
+  if (h.includes('nilgiri')) return 'house-nilgiri';
+  if (h.includes('shivalik')) return 'house-shivalik';
+  if (h.includes('udaygiri')) return 'house-udaygiri';
+  return '';
+};
+
+const HOUSE_COLORS = {
+  Aravali: '#2338D0',
+  Nilgiri: '#16875A',
+  Shivalik: '#D92D3A',
+  Udaygiri: '#EAB308',
+};
+
+const truncateWords = (text, maxWords = 50) => {
+  const raw = clean(text);
+  if (!raw) return { isLong: false, preview: '' };
+  const words = raw.split(/\s+/);
+  if (words.length <= maxWords) return { isLong: false, preview: raw };
+  return { isLong: true, preview: `${words.slice(0, maxWords).join(' ')}…` };
+};
+
 const IGNORE_VALUES = new Set([
   'none',
   'na',
@@ -361,17 +385,22 @@ export default function ExclusiveInsights({
   likes = [],
   vibes = [],
   nicknames = [],
+  notes = [],
   confessions = [],
+  unreadInboxCount = 0,
   onOpenProfile,
   onOpenTeacherProfile,
   onOpenWriteStudio,
+  onOpenInbox,
   onBack,
 }) {
   const isTeacher = Boolean(currentUser?.isTeacher);
   const [activeTopic, setActiveTopic] = useState('maggi');
   const [showAllQuotes, setShowAllQuotes] = useState(false);
+  const [expandedQuotes, setExpandedQuotes] = useState({});
   const [simMode, setSimMode] = useState(isTeacher ? 'pairs' : 'mine');
   const [activeSquad, setActiveSquad] = useState('cricket');
+  const [topTab, setTopTab] = useState('overall');
   const [brokenAvatars, setBrokenAvatars] = useState({});
 
   // 1. Batch Wrapped Core Stats
@@ -559,6 +588,67 @@ export default function ExclusiveInsights({
     return { mentorCounts, topSubjects };
   }, [students, teachers]);
 
+  // 5. Top Profiles Leaderboard (ranked by likes, vibes, nicknames & notes)
+  const topProfiles = useMemo(() => {
+    const nickCounts = new Map();
+    nicknames.forEach((n) => {
+      const k = String(n.target_student_id);
+      nickCounts.set(k, (nickCounts.get(k) || 0) + 1);
+    });
+
+    const noteCounts = new Map();
+    notes.forEach((n) => {
+      const k = String(n.target_student_id);
+      noteCounts.set(k, (noteCounts.get(k) || 0) + 1);
+    });
+
+    const enriched = students.map((s) => {
+      const k = String(s.id);
+      const likeCount = wrapped.likesByTarget.get(k) || 0;
+      const vibeCount = wrapped.vibesByTarget.get(k) || 0;
+      const nickCount = nickCounts.get(k) || 0;
+      const noteCount = noteCounts.get(k) || 0;
+      const score = likeCount * 4 + vibeCount + nickCount * 2 + noteCount * 2;
+      return {
+        person: s,
+        likeCount,
+        vibeCount,
+        nickCount,
+        noteCount,
+        score,
+      };
+    });
+
+    const byOverall = [...enriched]
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score || b.likeCount - a.likeCount)
+      .slice(0, 6);
+
+    const byLikes = [...enriched]
+      .filter((x) => x.likeCount > 0)
+      .sort((a, b) => b.likeCount - a.likeCount || b.vibeCount - a.vibeCount)
+      .slice(0, 6);
+
+    const byVibes = [...enriched]
+      .filter((x) => x.vibeCount > 0)
+      .sort((a, b) => b.vibeCount - a.vibeCount || b.likeCount - a.likeCount)
+      .slice(0, 6);
+
+    const byNicknames = [...enriched]
+      .filter((x) => x.nickCount > 0)
+      .sort((a, b) => b.nickCount - a.nickCount || b.likeCount - a.likeCount)
+      .slice(0, 6);
+
+    return {
+      overall: byOverall,
+      likes: byLikes,
+      vibes: byVibes,
+      nicknames: byNicknames,
+    };
+  }, [students, nicknames, notes, wrapped.likesByTarget, wrapped.vibesByTarget]);
+
+  const activeTopList = topProfiles[topTab] || topProfiles.overall;
+
   const currentSquadData =
     similarityData.squads.find((s) => s.key === activeSquad) || similarityData.squads[0];
 
@@ -606,6 +696,13 @@ export default function ExclusiveInsights({
           <span className="ms-pill on" aria-current="page">
             ✨ Exclusive
           </span>
+          <button
+            type="button"
+            className="ms-pill"
+            onClick={() => onOpenInbox?.()}
+          >
+            📩 Inbox{unreadInboxCount > 0 ? ` (${unreadInboxCount})` : ''}
+          </button>
         </div>
       </div>
 
@@ -688,27 +785,43 @@ export default function ExclusiveInsights({
           ) : (
             <div className="ins-quote-list">
               {(showAllQuotes ? currentTopicData.hits : currentTopicData.hits.slice(0, 6)).map(
-                (hit, idx) => (
-                  <div className="ins-quote-card" key={`${hit.student.id}-${idx}`}>
-                    <p>“{hit.text}”</p>
-                    <div className="ins-quote-foot">
-                      <button
-                        type="button"
-                        className="ins-person-link"
-                        onClick={() => onOpenProfile(hit.student)}
-                      >
-                        {renderMiniAvatar(hit.student)}
-                        <span>
-                          <b>{hit.student.name}</b>
-                          <small>
-                            {[hit.student.house, hit.fieldLabel].filter(Boolean).join(' · ')}
-                          </small>
-                        </span>
-                        <span aria-hidden="true">↗</span>
-                      </button>
+                (hit, idx) => {
+                  const qKey = `${activeTopic}-${hit.student.id}-${idx}`;
+                  const { isLong, preview } = truncateWords(hit.text, 50);
+                  const isExpanded = Boolean(expandedQuotes[qKey]);
+                  return (
+                    <div className="ins-quote-card" key={qKey}>
+                      <p>“{isLong && !isExpanded ? preview : hit.text}”</p>
+                      {isLong && (
+                        <button
+                          type="button"
+                          className="confess-more-btn ins-view-full"
+                          onClick={() =>
+                            setExpandedQuotes((prev) => ({ ...prev, [qKey]: !prev[qKey] }))
+                          }
+                        >
+                          {isExpanded ? 'Show less ↑' : 'View full ↓'}
+                        </button>
+                      )}
+                      <div className="ins-quote-foot">
+                        <button
+                          type="button"
+                          className="ins-person-link"
+                          onClick={() => onOpenProfile(hit.student)}
+                        >
+                          {renderMiniAvatar(hit.student)}
+                          <span>
+                            <b>{hit.student.name}</b>
+                            <small>
+                              {[hit.student.house, hit.fieldLabel].filter(Boolean).join(' · ')}
+                            </small>
+                          </span>
+                          <span aria-hidden="true">↗</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )
+                  );
+                }
               )}
               {currentTopicData.hits.length > 6 && (
                 <button
@@ -913,10 +1026,81 @@ export default function ExclusiveInsights({
         )}
       </section>
 
-      {/* SECTION 3: Batch Wrapped (Moved from Write/Edit Vault) */}
+      {/* SECTION 3: Top Profiles */}
       <section className="ins-sec">
         <div className="ins-sec-head">
-          <span className="ins-badge">03 · Batch Wrapped</span>
+          <span className="ins-badge">03 · Spotlight</span>
+          <h3>Top Profiles</h3>
+          <p className="sub">
+            Most loved &amp; talked-about Navodayans based on real likes, cosmic vibes, notes, and nicknames.
+          </p>
+        </div>
+
+        <div className="ins-subtabs" role="tablist" aria-label="Top profiles rankings">
+          {[
+            { k: 'overall', label: '🏆 Overall' },
+            { k: 'likes', label: '💙 Most Liked' },
+            { k: 'vibes', label: '✨ Most Vibes' },
+            { k: 'nicknames', label: '🏷️ Most Nicknames' },
+          ].map((item) => (
+            <button
+              key={item.k}
+              type="button"
+              role="tab"
+              aria-selected={topTab === item.k}
+              className={`hpill ${topTab === item.k ? 'on' : ''}`}
+              onClick={() => setTopTab(item.k)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="ins-panel">
+          {activeTopList.length === 0 ? (
+            <p className="ins-empty">
+              No engagement recorded in this category yet — send likes, vibes, or nicknames on profiles!
+            </p>
+          ) : (
+            <div className="ins-top-grid">
+              {activeTopList.map((entry, idx) => {
+                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                const hClass = getHouseClass(entry.person.house);
+                return (
+                  <button
+                    key={entry.person.id}
+                    type="button"
+                    className={`ins-top-card ${idx < 3 ? `rank-${idx + 1}` : ''}`}
+                    onClick={() => onOpenProfile(entry.person)}
+                  >
+                    <span className="ins-rank-badge">{medal}</span>
+                    {renderMiniAvatar(entry.person)}
+                    <div className="ins-top-meta">
+                      <div className="ins-top-name-row">
+                        <strong>{entry.person.name}</strong>
+                        {entry.person.house && (
+                          <span className={`ud-pill ${hClass}`}>{entry.person.house}</span>
+                        )}
+                      </div>
+                      <small>
+                        💙 {entry.likeCount} likes · ✨ {entry.vibeCount} vibes
+                        {entry.nickCount > 0 ? ` · 🏷️ ${entry.nickCount}` : ''}
+                        {entry.noteCount > 0 ? ` · ✍️ ${entry.noteCount}` : ''}
+                      </small>
+                    </div>
+                    <span className="ins-top-go" aria-hidden="true">↗</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* SECTION 4: Batch Wrapped (Moved from Write/Edit Vault) */}
+      <section className="ins-sec">
+        <div className="ins-sec-head">
+          <span className="ins-badge">04 · Batch Wrapped</span>
           <h3>Batch of 2025–27 · By the Numbers</h3>
           <p className="sub">House distribution, ambitions, vibes, and most-mentioned mentors.</p>
         </div>
@@ -927,16 +1111,20 @@ export default function ExclusiveInsights({
             {wrapped.houseCounts.map((h) => {
               const share = wrapped.total ? Math.round((h.count / wrapped.total) * 100) : 0;
               const width = h.count === 0 ? 4 : Math.max(10, Math.round((h.count / wrapped.maxHouse) * 100));
+              const hColor = HOUSE_COLORS[h.name] || 'var(--blue)';
               return (
                 <div className="hbar-row" key={h.name}>
                   <div className="hbar-lbl">
-                    <strong>{h.name} House</strong>
+                    <strong className="ins-house-lbl">
+                      <i className="ins-house-dot" style={{ background: hColor }} aria-hidden="true" />
+                      {h.name} House
+                    </strong>
                     <span>
                       {h.count} students ({share}%)
                     </span>
                   </div>
                   <div className="hbar-track">
-                    <div className="hbar-fill" style={{ width: `${width}%` }} />
+                    <div className="hbar-fill" style={{ width: `${width}%`, background: hColor }} />
                   </div>
                 </div>
               );
