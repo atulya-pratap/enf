@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import './ExclusiveInsights.css';
 
 const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 

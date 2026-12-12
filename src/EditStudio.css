@@ -1,0 +1,476 @@
+/* =========================================================
+   Edit Studio (#vault) — Confessions, Post Work, Live Feed & Card Editor
+   ========================================================= */
+
+.vault-hero {
+  margin-bottom: 20px;
+}
+
+.vault-pass {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.vault-pass-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.vault-av {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  background: var(--blue);
+  color: var(--on-blue);
+  font: 800 1.45rem/1 var(--sans);
+  flex-shrink: 0;
+}
+
+.vault-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+.vault-id {
+  flex: 1;
+  min-width: 0;
+}
+
+.vault-id h2 {
+  font-size: clamp(1.45rem, 6.5vw, 2.2rem);
+  margin: 6px 0 2px;
+  word-break: break-word;
+}
+
+.vault-id p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.vault-profile-cta {
+  width: 100%;
+}
+
+.gold-chip {
+  background: rgba(255, 225, 77, 0.18);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+/* Studio Tabs */
+.vault-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.vault-tabs.vault-tabs-1 {
+  grid-template-columns: 1fr;
+}
+
+.vtab {
+  min-height: 42px;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--card);
+  font: 700 0.8rem/1.15 var(--sans);
+  box-shadow: 2px 2px 0 var(--ink);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vtab.vtab-wide {
+  grid-column: span 2;
+}
+
+.vtab.on {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
+.vault-sec h3 {
+  margin: 0 0 4px;
+  font: 800 clamp(1.35rem, 5.5vw, 1.65rem)/1.15 var(--sans);
+  letter-spacing: -0.03em;
+}
+
+.vault-sec h4 {
+  margin: 0 0 6px;
+  font: 800 1.15rem/1.2 var(--sans);
+}
+
+.vault-sec .sub {
+  margin: 0 0 14px;
+  font-size: 0.9rem;
+}
+
+.vault-sec-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+/* Anonymous Confessions */
+.confess-grid {
+  display: grid;
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.confess-card {
+  padding: 18px 16px 18px 34px;
+  border-radius: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.confess-card::before {
+  left: 20px;
+}
+
+.confess-form {
+  margin-bottom: 22px;
+}
+
+.confess-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.confess-date {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.confess-badge {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--yellow);
+  color: #141a3c;
+  font: 700 0.75rem/1.1 var(--sans);
+  transform: rotate(-1.5deg);
+}
+
+.confess-card h4 {
+  margin: 0 0 8px;
+  font: 800 clamp(1.1rem, 4.6vw, 1.3rem)/1.3 var(--sans);
+  letter-spacing: -0.02em;
+}
+
+.confess-body {
+  margin: 0 0 12px !important;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.confess-more-btn {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font: 700 0.84rem/1.2 var(--sans);
+  text-decoration: underline;
+}
+
+.confess-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.confess-author {
+  display: flex;
+  flex-direction: column;
+}
+
+.confess-author .hand {
+  font: 700 1.45rem/1.15 var(--hand);
+  color: var(--blue);
+}
+
+.confess-author small {
+  color: var(--muted);
+  font-size: 0.76rem;
+  margin-top: 2px;
+}
+
+.confess-open-btn {
+  width: 100%;
+  min-height: 40px;
+}
+
+/* Live Feed & Published Works */
+.log-list {
+  display: grid;
+  gap: 10px;
+}
+
+.log-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.log-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.log-main strong {
+  display: block;
+  font: 700 1rem/1.2 var(--sans);
+}
+
+.log-main small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  margin-top: 2px;
+}
+
+.log-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* Profile Edit & Publish Forms */
+.edit-form {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.edit-row {
+  display: grid;
+  gap: 14px;
+}
+
+.edit-input {
+  width: 100%;
+  padding: 11px 13px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 0.95rem/1.4 var(--sans);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.edit-input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(143, 162, 255, 0.22);
+}
+
+.field-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.edit-sec-head {
+  margin-top: 10px;
+  padding-top: 16px;
+  border-top: 1.5px dashed var(--line);
+}
+
+.edit-sec-head strong {
+  display: block;
+  font: 800 1.04rem/1.25 var(--sans);
+  color: var(--blue);
+}
+
+.edit-sec-head small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin-top: 3px;
+}
+
+.edit-save-wrap {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1.5px solid var(--line);
+  display: grid;
+  gap: 12px;
+}
+
+.edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.edit-discard-btn {
+  background: var(--bg2);
+}
+
+.edit-sync-pill {
+  margin-left: auto;
+  padding: 5px 11px;
+  border-radius: 99px;
+  font: 700 0.74rem/1 var(--sans);
+  border: 1px solid var(--line);
+}
+
+.edit-sync-pill.dirty {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.edit-sync-pill.synced {
+  background: rgba(22, 163, 74, 0.12);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.save-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.save-banner.ok {
+  background: rgba(22, 163, 74, 0.12);
+  border-color: var(--ok);
+}
+
+.save-banner.err {
+  background: rgba(217, 45, 58, 0.14);
+  border-color: var(--red);
+}
+
+.save-banner-body {
+  flex: 1;
+  min-width: 200px;
+}
+
+.save-banner-body strong {
+  display: block;
+  font: 800 0.92rem/1.25 var(--sans);
+}
+
+.save-banner.ok .save-banner-body strong {
+  color: var(--ok);
+}
+
+.save-banner.err .save-banner-body strong {
+  color: var(--red);
+}
+
+.save-banner-body p {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.save-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.save-banner-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--muted);
+  font: 700 1rem/1 var(--sans);
+}
+
+@media (min-width: 600px) {
+  .edit-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .edit-form {
+    padding: 24px;
+  }
+  .vault-pass {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px;
+  }
+  .vault-profile-cta {
+    width: auto;
+  }
+  .vault-tabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .vault-tabs.vault-tabs-1 {
+    grid-template-columns: 1fr;
+  }
+  .vtab.vtab-wide {
+    grid-column: auto;
+  }
+  .confess-card {
+    padding: 24px 22px 22px 54px;
+  }
+  .confess-card::before {
+    left: 36px;
+  }
+  .confess-foot {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .confess-open-btn {
+    width: auto;
+  }
+}

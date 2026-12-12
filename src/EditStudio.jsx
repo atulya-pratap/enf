@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import './EditStudio.css';
 
 const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 

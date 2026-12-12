@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import './InboxPage.css';
 
 const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
@@ -343,7 +344,7 @@ export default function InboxPage({
       <section className="inb-hero">
         <div className="inb-hero-top">
           <div>
-            <span className="ins-kicker">📩 Personal Notification Center</span>
+            <span className="inb-kicker">📩 Personal Notification Center</span>
             <h2>Your Inbox</h2>
             <p className="sub">
               Private messages, profile likes, wall notes, upcoming birthdays &amp; batch announcements.
@@ -371,7 +372,7 @@ export default function InboxPage({
             type="button"
             role="tab"
             aria-selected={tab === 'all'}
-            className={`hpill ins-topic-pill ${tab === 'all' ? 'on' : ''}`}
+            className={`hpill inb-tab ${tab === 'all' ? 'on' : ''}`}
             onClick={() => setTab('all')}
           >
             <span>All</span>
@@ -381,7 +382,7 @@ export default function InboxPage({
             type="button"
             role="tab"
             aria-selected={tab === 'messages'}
-            className={`hpill ins-topic-pill ${tab === 'messages' ? 'on' : ''}`}
+            className={`hpill inb-tab ${tab === 'messages' ? 'on' : ''}`}
             onClick={() => setTab('messages')}
           >
             <span>💬 Messages</span>
@@ -391,7 +392,7 @@ export default function InboxPage({
             type="button"
             role="tab"
             aria-selected={tab === 'activity'}
-            className={`hpill ins-topic-pill ${tab === 'activity' ? 'on' : ''}`}
+            className={`hpill inb-tab ${tab === 'activity' ? 'on' : ''}`}
             onClick={() => setTab('activity')}
           >
             <span>🔔 Activity</span>
@@ -401,7 +402,7 @@ export default function InboxPage({
             type="button"
             role="tab"
             aria-selected={tab === 'birthdays'}
-            className={`hpill ins-topic-pill ${tab === 'birthdays' ? 'on' : ''}`}
+            className={`hpill inb-tab ${tab === 'birthdays' ? 'on' : ''}`}
             onClick={() => setTab('birthdays')}
           >
             <span>🎂 Birthdays</span>
@@ -411,7 +412,7 @@ export default function InboxPage({
             type="button"
             role="tab"
             aria-selected={tab === 'announcements'}
-            className={`hpill ins-topic-pill ${tab === 'announcements' ? 'on' : ''}`}
+            className={`hpill inb-tab ${tab === 'announcements' ? 'on' : ''}`}
             onClick={() => setTab('announcements')}
           >
             <span>📢 Announcements</span>
@@ -428,13 +429,13 @@ export default function InboxPage({
           </div>
 
           {isAdmin && tab === 'announcements' && (
-            <form className="edit-form inb-ann-form" onSubmit={handlePostAnnouncement}>
+            <form className="inb-ann-form" onSubmit={handlePostAnnouncement}>
               <strong>Broadcast New Announcement (Admin)</strong>
               <input
                 type="text"
                 maxLength={160}
                 required
-                className="edit-input"
+                className="inb-input"
                 placeholder="Announcement headline…"
                 value={annForm.title}
                 onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })}
@@ -443,7 +444,7 @@ export default function InboxPage({
                 rows={3}
                 maxLength={2000}
                 required
-                className="edit-input"
+                className="inb-input"
                 placeholder="Write the message for the whole batch…"
                 value={annForm.body}
                 onChange={(e) => setAnnForm({ ...annForm, body: e.target.value })}
@@ -590,7 +591,7 @@ export default function InboxPage({
                         <textarea
                           rows={2}
                           maxLength={1000}
-                          className="edit-input"
+                          className="inb-input"
                           placeholder={`Reply to ${sender.name}…`}
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
@@ -720,7 +721,7 @@ export default function InboxPage({
                         <textarea
                           rows={2}
                           maxLength={1000}
-                          className="edit-input"
+                          className="inb-input"
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
                         />

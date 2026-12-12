@@ -1,0 +1,328 @@
+/* =========================================================
+   Inbox & Notifications (#inbox) — DMs, Activity, Birthdays & Announcements
+   ========================================================= */
+
+.inb-hero {
+  margin-bottom: 24px;
+  padding: 20px 18px 16px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.inb-kicker {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: var(--yellow);
+  color: #141a3c;
+  font: 800 0.72rem/1 var(--sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.inb-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inb-hero-top h2 {
+  margin-bottom: 4px;
+}
+
+.inb-hero-top .sub {
+  margin-bottom: 14px;
+}
+
+.inb-toast-inline {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(22, 163, 74, 0.14);
+  border: 1.5px solid var(--ok);
+  color: var(--ok);
+  font: 700 0.84rem/1.3 var(--sans);
+}
+
+.inb-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inb-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.inb-tab b {
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 0.72rem;
+}
+
+.inb-tab.on b {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
+.inb-sec {
+  margin-top: 26px;
+}
+
+.inb-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.inb-sec-head h3 {
+  margin: 0;
+  font: 800 1.28rem/1.15 var(--sans);
+  letter-spacing: -0.02em;
+}
+
+.inb-empty-card {
+  padding: 16px;
+  background: var(--card);
+  border: 1.5px dashed var(--line);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.inb-list {
+  display: grid;
+  gap: 12px;
+}
+
+.inb-card {
+  padding: 15px 16px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.inb-card.unread {
+  border: 2px solid var(--blue);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.inb-card.pinned {
+  border-color: var(--yellow);
+}
+
+.inb-card-top,
+.inb-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inb-type-pill {
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--bg2);
+  font: 700 0.72rem/1.1 var(--sans);
+}
+
+.inb-type-pill.ann {
+  background: var(--yellow);
+  color: #141a3c;
+}
+
+.inb-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.inb-unread-dot {
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--blue);
+  color: var(--on-blue);
+  font: 800 0.68rem/1 var(--sans);
+}
+
+.inb-card h4 {
+  margin: 0;
+  font: 800 1.08rem/1.25 var(--sans);
+}
+
+.inb-body {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.inb-by {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.inb-snippet {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--blue);
+  background: var(--bg2);
+  border-radius: 0 10px 10px 0;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+.inb-actor-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.inb-actor-btn strong {
+  font: 700 0.92rem/1.2 var(--sans);
+}
+
+.inb-actor-btn small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.inb-av {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink);
+  background: var(--bg2);
+  font: 800 0.95rem/1 var(--sans);
+  flex-shrink: 0;
+}
+
+.inb-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+}
+
+.inb-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.inb-txt-btn {
+  border: 0;
+  padding: 4px 6px;
+  background: transparent;
+  color: var(--muted);
+  font: 700 0.8rem/1 var(--sans);
+}
+
+.inb-txt-btn:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.inb-txt-btn.danger:hover {
+  color: var(--red);
+}
+
+.inb-input {
+  width: 100%;
+  padding: 11px 13px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 0.95rem/1.4 var(--sans);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.inb-input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(143, 162, 255, 0.22);
+}
+
+.inb-reply-box {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.inb-bday-pill {
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  font: 700 0.76rem/1 var(--sans);
+}
+
+.inb-bday-pill.soon {
+  background: var(--yellow);
+  color: #141a3c;
+  border-color: transparent;
+}
+
+.inb-ann-form {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  margin-bottom: 14px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.inb-ann-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inb-pin-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 0.85rem/1 var(--sans);
+}
+
+.inb-sent-wrap {
+  margin-top: 18px;
+}
+
+.inb-sent-wrap h4 {
+  margin: 0 0 10px;
+  font: 800 1rem/1.2 var(--sans);
+  color: var(--muted);
+}
