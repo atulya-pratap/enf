@@ -149,6 +149,71 @@ const siteData = {
 const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
 const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
 
+function DockIcon({ name }) {
+  const common = {
+    width: 17,
+    height: 17,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': true,
+  };
+
+  if (name === 'Home') {
+    return (
+      <svg {...common}>
+        <path d="M3 10.5 12 3l9 7.5" />
+        <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+      </svg>
+    );
+  }
+  if (name === 'People') {
+    return (
+      <svg {...common}>
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+        <circle cx="17.5" cy="9.5" r="2.5" />
+        <path d="M16.5 20h5a4.5 4.5 0 0 0-4.5-4.5" />
+      </svg>
+    );
+  }
+  if (name === 'Stories') {
+    return (
+      <svg {...common}>
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z" />
+        <path d="M4 5.5V21" />
+        <path d="M8 8h8M8 12h6" />
+      </svg>
+    );
+  }
+  if (name === 'Photos') {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="14" rx="2.5" />
+        <circle cx="9" cy="10.5" r="1.5" />
+        <path d="m21 16-4.8-4.8a1.5 1.5 0 0 0-2.1 0L7 18.5" />
+      </svg>
+    );
+  }
+  if (name === 'Creative') {
+    return (
+      <svg {...common}>
+        <path d="M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7z" />
+        <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <rect x="4" y="11" width="16" height="10" rx="2.5" />
+      <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+    </svg>
+  );
+}
+
 // Put your own student ID here (visible in Batch Vault as "Verified · ID #...") to see nickname senders on profile pages
 const ADMIN_STUDENT_ID = '';
 
@@ -366,6 +431,7 @@ export default function App() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [topPfpBad, setTopPfpBad] = useState(false);
   const [readerItem, setReaderItem] = useState(null);
+  const [activeHomeSection, setActiveHomeSection] = useState('top');
 
   const wallRef = useRef(null);
   const userMenuRef = useRef(null);
@@ -485,6 +551,26 @@ export default function App() {
   }, [hash, page]);
 
   useEffect(() => {
+    if (page !== 'home') return undefined;
+    const sectionIds = ['stories', 'photos', 'creative'];
+    const onScroll = () => {
+      const y = window.scrollY + window.innerHeight * 0.35;
+      let current = 'top';
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (el && el.offsetTop <= y) current = id;
+      }
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+        current = 'creative';
+      }
+      setActiveHomeSection(current);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [page]);
+
+  useEffect(() => {
     if (!userMenuOpen) return undefined;
     const onPointerDown = (e) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
@@ -592,17 +678,26 @@ export default function App() {
     loadEngagement();
   }, [loadEngagement]);
 
-  // Fetch anonymous nicknames / titles
+  // Fetch anonymous nicknames / titles (including optional "reason" story)
   const loadNicknames = useCallback(async () => {
     try {
-      const columns = isAdmin
+      const baseCols = isAdmin
         ? 'id, target_student_id, author_student_id, nickname, created_at'
         : 'id, target_student_id, nickname, created_at';
 
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('nicknames')
-        .select(columns)
+        .select(`${baseCols}, reason`)
         .order('created_at', { ascending: true });
+
+      if (error && /reason/i.test(error.message || '')) {
+        const fallbackRes = await supabase
+          .from('nicknames')
+          .select(baseCols)
+          .order('created_at', { ascending: true });
+        data = fallbackRes.data;
+        error = fallbackRes.error;
+      }
 
       if (!error && Array.isArray(data)) {
         setNicknamesData(data);
@@ -1116,30 +1211,39 @@ export default function App() {
   }, [say, trackActivity, flushProfileDwell]);
 
   const handleUpdateOwnProfile = async (updates) => {
-    if (!currentUser) return;
+    if (!currentUser) {
+      throw new Error('Please log in first to save changes.');
+    }
 
     if (currentUser.isTeacher) {
       const rawId = currentUser.rawId;
       try {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('teacher')
           .update({ ...updates, updated_at: new Date().toISOString() })
-          .eq('id', rawId);
+          .eq('id', rawId)
+          .select('id');
         if (error) throw error;
+        if (!Array.isArray(data) || data.length === 0) {
+          throw new Error('Changes were not saved by the database. Please check permissions or try signing in again.');
+        }
         setTeachersData((prev) =>
           prev.map((row) => (String(row.id) === String(rawId) ? { ...row, ...updates } : row))
         );
         trackActivity('teacher_profile_updated', {
           targetStudentId: `teacher-${rawId}`,
-          meta: { teacher_name: currentUser.name },
+          meta: { teacher_name: currentUser.name, persisted: true },
         });
         say('Mentor profile updated! ✨');
       } catch (err) {
-        console.warn('Teacher update failed, applying locally:', err);
-        setTeachersData((prev) =>
-          prev.map((row) => (String(row.id) === String(rawId) ? { ...row, ...updates } : row))
-        );
-        say('Saved to your session view ✨');
+        console.error('Teacher update failed:', err);
+        trackActivity('teacher_profile_update_failed', {
+          targetStudentId: `teacher-${rawId}`,
+          meta: { teacher_name: currentUser.name, error: err?.message || 'unknown' },
+        });
+        const msg = err?.message || 'Could not save mentor changes to the database.';
+        say('Save failed — your edits were not lost.');
+        throw new Error(msg);
       }
       return;
     }
@@ -1148,11 +1252,15 @@ export default function App() {
       (k) => String(updates[k] ?? '').trim() !== String(currentUser[k] ?? '').trim()
     );
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('student')
         .update({ ...updates, updated_at: new Date().toISOString() })
-        .eq('id', currentUser.id);
+        .eq('id', currentUser.id)
+        .select('id');
       if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0) {
+        throw new Error('Changes were not saved by the database. Please check permissions or try signing in again.');
+      }
       setPeopleData((prev) =>
         prev.map((row) => (String(row.id) === String(currentUser.id) ? { ...row, ...updates } : row))
       );
@@ -1162,15 +1270,14 @@ export default function App() {
       });
       say('Yearbook profile updated! ✨');
     } catch (err) {
-      console.warn('Database update blocked by RLS, applying locally:', err);
-      setPeopleData((prev) =>
-        prev.map((row) => (String(row.id) === String(currentUser.id) ? { ...row, ...updates } : row))
-      );
-      trackActivity('profile_updated', {
+      console.error('Student update failed:', err);
+      trackActivity('profile_update_failed', {
         targetStudentId: currentUser.id,
-        meta: { updated_fields: changedKeys, persisted: false },
+        meta: { updated_fields: changedKeys, error: err?.message || 'unknown' },
       });
-      say('Saved to your session view ✨');
+      const msg = err?.message || 'Could not save profile changes to the database.';
+      say('Save failed — your edits were not lost.');
+      throw new Error(msg);
     }
   };
 
@@ -1252,11 +1359,12 @@ export default function App() {
     }
   };
 
-  const handleCreateNickname = async (targetStudentId, rawNickname) => {
+  const handleCreateNickname = async (targetStudentId, rawNickname, rawReason = '') => {
     if (!currentUser) {
       throw new Error('Please log in first.');
     }
     const cleanNick = String(rawNickname || '').trim();
+    const cleanReason = String(rawReason || '').replace(/\s+/g, ' ').trim().slice(0, 200);
     if (!cleanNick) return;
 
     const duplicate = nicknamesData.some(
@@ -1272,12 +1380,18 @@ export default function App() {
       target_student_id: String(targetStudentId),
       author_student_id: String(currentUser.id),
       nickname: cleanNick,
+      ...(cleanReason ? { reason: cleanReason } : {}),
     };
 
     const { error } = await supabase.from('nicknames').insert([rowToInsert]);
 
     if (error) {
       console.error('Supabase nickname insert error:', error);
+      if (cleanReason && /reason/i.test(error.message || '')) {
+        throw new Error(
+          "Could not save the story because the 'reason' column is not set up on the nicknames table yet."
+        );
+      }
       throw new Error(error.message || 'Could not save.');
     }
 
@@ -1288,6 +1402,7 @@ export default function App() {
         target_student_id: String(targetStudentId),
         ...(isAdmin ? { author_student_id: String(currentUser.id) } : {}),
         nickname: cleanNick,
+        reason: cleanReason || null,
         created_at: new Date().toISOString(),
       },
     ]);
@@ -1295,9 +1410,9 @@ export default function App() {
 
     trackActivity('nickname_added', {
       targetStudentId,
-      meta: { nickname: cleanNick },
+      meta: { nickname: cleanNick, has_reason: Boolean(cleanReason) },
     });
-    say('Added to wall! 🏷️');
+    say(cleanReason ? 'Added with its story! ✦' : 'Added to wall! 🏷️');
   };
 
   const handleDeleteNickname = async (nicknameId) => {
@@ -1637,9 +1752,38 @@ export default function App() {
   }
 
   const [feature, ...minis] = storiesList;
+  const isNavActive = (label, href, pg) => {
+    if (page === 'home') {
+      if (label === 'Home') return activeHomeSection === 'top';
+      if (href.startsWith('#') && href.slice(1) === activeHomeSection) return true;
+      return false;
+    }
+    if (pg && pg === page) return true;
+    if (label === 'Stories' && page === 'all-stories') return true;
+    if (label === 'Photos' && page === 'all-photos') return true;
+    if (label === 'Creative' && page === 'all-creative') return true;
+    return false;
+  };
   const navLink = ([label, href, pg]) => (
-    <a key={label} href={href} className={pg && pg === page ? 'on' : ''}>{label}</a>
+    <a key={label} href={href} className={isNavActive(label, href, pg) ? 'on' : ''}>{label}</a>
   );
+  const handleHomeNavClick = (href) => (e) => {
+    if (href === '#top' && page === 'home') {
+      e.preventDefault();
+      if (window.location.hash !== '#top') window.location.hash = 'top';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (page === 'home' && ['#stories', '#photos', '#creative'].includes(href)) {
+      const id = href.slice(1);
+      const el = document.getElementById(id);
+      if (el) {
+        e.preventDefault();
+        if (window.location.hash !== href) window.history.replaceState(null, '', href);
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  };
   const topPfpUrl = currentUser && !topPfpBad ? getPhotoUrl(currentUser) : null;
   const currentUserRoll = currentUser && !currentUser.isTeacher ? getRollNumber(currentUser) : null;
 
@@ -2485,9 +2629,28 @@ export default function App() {
       </footer>
 
       <nav className="dock" aria-label="Quick navigation">
-        {links.slice(0, 4).map(navLink)}
-        <a href={currentUser ? '#vault' : '#login'} className={page === 'vault' || page === 'login' ? 'on' : ''}>
-          {currentUser ? 'Vault' : 'Login'}
+        {links.map(([label, href, pg]) => {
+          const on = isNavActive(label, href, pg);
+          return (
+            <a
+              key={label}
+              href={href}
+              className={on ? 'on' : ''}
+              onClick={handleHomeNavClick(href)}
+              aria-current={on ? 'page' : undefined}
+            >
+              <DockIcon name={label} />
+              <span>{label}</span>
+            </a>
+          );
+        })}
+        <a
+          href={currentUser ? '#vault' : '#login'}
+          className={page === 'vault' || page === 'login' ? 'on' : ''}
+          aria-current={page === 'vault' || page === 'login' ? 'page' : undefined}
+        >
+          <DockIcon name="Vault" />
+          <span>{currentUser ? 'Vault' : 'Login'}</span>
         </a>
       </nav>
 

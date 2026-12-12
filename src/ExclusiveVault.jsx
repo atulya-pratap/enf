@@ -75,21 +75,83 @@ const buildTeacherForm = (user) => ({
 
 function EditSectionHeader({ title, subtitle }) {
   return (
-    <div
-      style={{
-        marginTop: 10,
-        paddingTop: 14,
-        borderTop: '1.5px dashed var(--line)',
-      }}
-    >
-      <strong style={{ display: 'block', fontSize: '1.02rem', color: 'var(--blue)' }}>
-        {title}
-      </strong>
-      {subtitle && (
-        <small style={{ display: 'block', color: 'var(--muted)', fontSize: '0.8rem', marginTop: 2 }}>
-          {subtitle}
-        </small>
+    <div className="edit-sec-head">
+      <strong>{title}</strong>
+      {subtitle && <small>{subtitle}</small>}
+    </div>
+  );
+}
+
+function SaveStatusBar({
+  saving,
+  isDirty,
+  saveStatus,
+  submitLabel,
+  onReset,
+  onViewProfile,
+  onClearStatus,
+}) {
+  return (
+    <div className="edit-save-wrap">
+      {saveStatus && (
+        <div
+          className={`save-banner ${saveStatus.type === 'err' ? 'err' : 'ok'}`}
+          role={saveStatus.type === 'err' ? 'alert' : 'status'}
+        >
+          <div className="save-banner-body">
+            <strong>
+              {saveStatus.type === 'err'
+                ? 'Could not save to yearbook database'
+                : 'Changes saved to the yearbook'}
+            </strong>
+            <p>
+              {saveStatus.type === 'err'
+                ? `${saveStatus.text} Your typed edits are still safely kept in this form.`
+                : `${saveStatus.text}${saveStatus.time ? ` · ${saveStatus.time}` : ''}`}
+            </p>
+          </div>
+          <div className="save-banner-actions">
+            {saveStatus.type === 'ok' && onViewProfile && (
+              <button type="button" className="btn small" onClick={onViewProfile}>
+                View profile →
+              </button>
+            )}
+            <button
+              type="button"
+              className="save-banner-close"
+              onClick={onClearStatus}
+              aria-label="Dismiss status message"
+            >
+              ×
+            </button>
+          </div>
+        </div>
       )}
+
+      <div className="edit-actions">
+        <button type="submit" className="btn solid" disabled={saving}>
+          {saving
+            ? 'Saving to database…'
+            : saveStatus?.type === 'err'
+              ? `Retry ${submitLabel}`
+              : submitLabel}
+        </button>
+
+        {isDirty && (
+          <button
+            type="button"
+            className="btn small edit-discard-btn"
+            onClick={onReset}
+            disabled={saving}
+          >
+            Discard edits
+          </button>
+        )}
+
+        <span className={`edit-sync-pill ${isDirty ? 'dirty' : 'synced'}`}>
+          {isDirty ? '● Unsaved edits' : '✓ Synced'}
+        </span>
+      </div>
     </div>
   );
 }
@@ -170,6 +232,7 @@ export default function ExclusiveVault({
     isTeacher ? buildTeacherForm(currentUser) : buildStudentForm(currentUser)
   );
   const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState(null);
 
   const [subForm, setSubForm] = useState({
     section: 'creative',
@@ -182,13 +245,40 @@ export default function ExclusiveVault({
   });
   const [publishing, setPublishing] = useState(false);
 
+  const baselineForm = useMemo(
+    () => (isTeacher ? buildTeacherForm(currentUser) : buildStudentForm(currentUser)),
+    [currentUser, isTeacher]
+  );
+
+  const baselineKey = JSON.stringify(baselineForm);
+  const lastUserIdRef = React.useRef(currentUser?.id);
+
   useEffect(() => {
-    setForm(isTeacher ? buildTeacherForm(currentUser) : buildStudentForm(currentUser));
-  }, [currentUser, isTeacher]);
+    const switchedUser = lastUserIdRef.current !== currentUser?.id;
+    lastUserIdRef.current = currentUser?.id;
+    if (switchedUser || !isDirty) {
+      setForm(baselineForm);
+    }
+    if (switchedUser) {
+      setSaveStatus(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.id, baselineKey]);
+
+  const isDirty = useMemo(
+    () => Object.keys(baselineForm).some((k) => clean(form[k]) !== clean(baselineForm[k])),
+    [form, baselineForm]
+  );
 
   const setField = (key) => (e) => {
     const val = e.target.value;
     setForm((prev) => ({ ...prev, [key]: val }));
+    if (saveStatus) setSaveStatus(null);
+  };
+
+  const handleResetForm = () => {
+    setForm(baselineForm);
+    setSaveStatus(null);
   };
 
   const myWorks = useMemo(
@@ -236,27 +326,44 @@ export default function ExclusiveVault({
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setSaveStatus(null);
     try {
       if (isTeacher) {
         await onUpdateProfile({ ...form });
-        return;
+      } else {
+        const rawRoll = clean(form.roll_no);
+        const parsedRoll =
+          rawRoll === '' ? null : Number.isFinite(Number(rawRoll)) ? Number(rawRoll) : rawRoll;
+
+        const payload = {
+          ...form,
+          roll_no: parsedRoll,
+        };
+
+        if (currentUser && 'image_url' in currentUser && !('photo_url' in currentUser)) {
+          payload.image_url = form.photo_url;
+          delete payload.photo_url;
+        }
+
+        await onUpdateProfile(payload);
       }
 
-      const rawRoll = clean(form.roll_no);
-      const parsedRoll =
-        rawRoll === '' ? null : Number.isFinite(Number(rawRoll)) ? Number(rawRoll) : rawRoll;
-
-      const payload = {
-        ...form,
-        roll_no: parsedRoll,
-      };
-
-      if (currentUser && 'image_url' in currentUser && !('photo_url' in currentUser)) {
-        payload.image_url = form.photo_url;
-        delete payload.photo_url;
-      }
-
-      await onUpdateProfile(payload);
+      const now = new Date().toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setSaveStatus({
+        type: 'ok',
+        text: isTeacher
+          ? 'Your mentor card is live for the whole batch'
+          : 'Your yearbook card is live for the whole batch',
+        time: now,
+      });
+    } catch (err) {
+      setSaveStatus({
+        type: 'err',
+        text: err?.message || 'Unable to reach the database. Please try again.',
+      });
     } finally {
       setSaving(false);
     }
@@ -994,9 +1101,15 @@ export default function ExclusiveVault({
               />
             </div>
 
-            <button type="submit" className="btn solid" disabled={saving}>
-              {saving ? 'Saving…' : 'Save Mentor Card ✨'}
-            </button>
+            <SaveStatusBar
+              saving={saving}
+              isDirty={isDirty}
+              saveStatus={saveStatus}
+              submitLabel="Save Mentor Card ✨"
+              onReset={handleResetForm}
+              onViewProfile={() => onOpenProfile(currentUser)}
+              onClearStatus={() => setSaveStatus(null)}
+            />
           </form>
         </section>
       )}
@@ -1367,9 +1480,15 @@ export default function ExclusiveVault({
               />
             </div>
 
-            <button type="submit" className="btn solid" disabled={saving}>
-              {saving ? 'Saving…' : 'Save All Changes ✨'}
-            </button>
+            <SaveStatusBar
+              saving={saving}
+              isDirty={isDirty}
+              saveStatus={saveStatus}
+              submitLabel="Save All Changes ✨"
+              onReset={handleResetForm}
+              onViewProfile={() => onOpenProfile(currentUser)}
+              onClearStatus={() => setSaveStatus(null)}
+            />
           </form>
         </section>
       )}

@@ -7,6 +7,26 @@ const PROFILE_FONTS =
 
 const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
+const NICK_SKIES = [
+  { pts: [[6, 66], [30, 40], [54, 54], [82, 24], [106, 42], [134, 14]], big: [3, 5] },
+  { pts: [[8, 28], [34, 62], [62, 34], [90, 66], [118, 26], [142, 52]], big: [2, 4] },
+  { pts: [[6, 22], [30, 30], [54, 34], [78, 44], [84, 68], [118, 72], [124, 48], [78, 44]], big: [0, 5] },
+  { pts: [[10, 70], [40, 38], [70, 66], [40, 38], [88, 20], [120, 34], [138, 10]], big: [1, 4] },
+  { pts: [[8, 56], [28, 36], [52, 24], [80, 22], [108, 32], [130, 52]], big: [2, 4] },
+];
+
+const pickSky = (id) => {
+  const key = String(id);
+  let sum = 0;
+  for (let i = 0; i < key.length; i += 1) sum += key.charCodeAt(i);
+  return NICK_SKIES[sum % NICK_SKIES.length];
+};
+
+const sparklePath = (x, y, r = 6) => {
+  const k = r * 0.3;
+  return `M${x} ${y - r}L${x + k} ${y - k}L${x + r} ${y}L${x + k} ${y + k}L${x} ${y + r}L${x - k} ${y + k}L${x - r} ${y}L${x - k} ${y - k}Z`;
+};
+
 const getPhotoUrl = (p) => {
   const u = p?.image_url || p?.photo_url || p?.avatar_url || p?.photo || p?.image;
   return typeof u === 'string' && u.trim() !== '' ? u.trim() : null;
@@ -216,6 +236,22 @@ export default function TeacherProfile({
     () => nicknames.filter((n) => String(n.target_student_id) === targetKey),
     [nicknames, targetKey]
   );
+
+  const TITLE_REASON_MAX = 200;
+  const [titleReason, setTitleReason] = useState('');
+
+  const titleStories = useMemo(
+    () => teacherTitles.filter((n) => clean(n.reason)),
+    [teacherTitles]
+  );
+  const titlePlain = useMemo(
+    () => teacherTitles.filter((n) => !clean(n.reason)),
+    [teacherTitles]
+  );
+
+  useEffect(() => {
+    setTitleReason('');
+  }, [targetKey]);
 
   const teacherTarifs = useMemo(
     () => notes.filter((n) => String(n.target_student_id) === targetKey),
@@ -675,14 +711,21 @@ export default function TeacherProfile({
   const handleNicknameSubmit = async (e) => {
     e.preventDefault();
     const trimmed = nicknameInput.trim();
+    const reason = titleReason.replace(/\s+/g, ' ').trim().slice(0, TITLE_REASON_MAX);
     if (!currentUser || !trimmed || savingNickname) return;
 
     setSavingNickname(true);
     setComposerFeedback(null);
     try {
-      await onAddNickname?.(targetKey, trimmed);
+      await onAddNickname?.(targetKey, trimmed, reason);
       setNicknameInput('');
-      setComposerFeedback({ type: 'ok', text: 'Title added to mentor wall! 🏅' });
+      setTitleReason('');
+      setComposerFeedback({
+        type: 'ok',
+        text: reason
+          ? 'Title and its story added to mentor wall! 🏅'
+          : 'Title added to mentor wall! 🏅',
+      });
     } catch (err) {
       setComposerFeedback({
         type: 'err',
@@ -1377,28 +1420,89 @@ export default function TeacherProfile({
             <h2>
               <b>{nextSecNum()}</b>Titles Given by Students
             </h2>
-            <div className="sp-card sp-nick-card">
-              <div className="sp-nick-list">
-                {teacherTitles.map((n) => (
-                  <span className="sp-nick-chip" key={n.id}>
-                    <span>🏅 {n.nickname}</span>
-                    {isAdmin && n.authorName && (
-                      <small className="sp-nick-by">by {n.authorName}</small>
-                    )}
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        className="sp-nick-del"
-                        onClick={() => onDeleteNickname?.(n.id)}
-                        aria-label={`Delete title ${n.nickname}`}
-                        title="Remove title"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
+
+            <div className="sp-nick-wrap">
+              {titleStories.length > 0 && (
+                <div className="sp-nick-stories">
+                  {titleStories.map((n, i) => {
+                    const sky = pickSky(n.id);
+                    return (
+                      <article className="sp-card sp-nick-item" key={n.id}>
+                        <div className="sp-nick-head">
+                          <h3 className="sp-nick-name">{n.nickname}</h3>
+                          <svg className="sp-nick-sky" viewBox="0 0 150 90" aria-hidden="true">
+                            <polyline points={sky.pts.map((p) => p.join(',')).join(' ')} />
+                            {sky.pts.map(([x, y], k) =>
+                              sky.big.includes(k) ? (
+                                <path
+                                  key={k}
+                                  className="sp-nick-spark"
+                                  d={sparklePath(x, y)}
+                                  style={{ animationDelay: `${(i + k) * 0.8}s` }}
+                                />
+                              ) : (
+                                <circle key={k} cx={x} cy={y} r="1.9" />
+                              )
+                            )}
+                          </svg>
+                        </div>
+
+                        <span className="sp-nick-rule" aria-hidden="true" />
+                        <p className="sp-nick-why">{clean(n.reason)}</p>
+
+                        {isAdmin && (
+                          <div className="sp-nick-admin">
+                            <span>
+                              {n.authorName ? (
+                                <>
+                                  Given by <b>{n.authorName}</b>
+                                </>
+                              ) : (
+                                'Anonymous'
+                              )}
+                            </span>
+                            <button
+                              type="button"
+                              className="sp-nick-del"
+                              onClick={() => onDeleteNickname?.(n.id)}
+                              aria-label={`Delete title ${n.nickname}`}
+                              title="Remove title"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              {titlePlain.length > 0 && (
+                <div className="sp-card sp-nick-card">
+                  <div className="sp-nick-list">
+                    {titlePlain.map((n) => (
+                      <span className="sp-nick-chip" key={n.id}>
+                        <span>🏅 {n.nickname}</span>
+                        {isAdmin && n.authorName && (
+                          <small className="sp-nick-by">by {n.authorName}</small>
+                        )}
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            className="sp-nick-del"
+                            onClick={() => onDeleteNickname?.(n.id)}
+                            aria-label={`Delete title ${n.nickname}`}
+                            title="Remove title"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -1526,19 +1630,56 @@ export default function TeacherProfile({
                   <small className="sp-anon-hint">
                     Give an affectionate title (e.g. "Physics Wizard", "Best Mentor")
                   </small>
-                  <input
-                    ref={nickInputRef}
-                    type="text"
-                    maxLength={40}
-                    autoFocus
-                    className="sp-note-input sp-nick-input"
-                    placeholder={`Give ${fullName} a title…`}
-                    value={nicknameInput}
-                    onChange={(e) => {
-                      setNicknameInput(e.target.value);
-                      if (composerFeedback) setComposerFeedback(null);
-                    }}
-                  />
+
+                  <div className="sp-field">
+                    <div className="sp-field-row">
+                      <label className="sp-field-lb" htmlFor="tp-title-name">
+                        Title
+                      </label>
+                    </div>
+                    <input
+                      id="tp-title-name"
+                      ref={nickInputRef}
+                      type="text"
+                      maxLength={40}
+                      autoFocus
+                      className="sp-note-input sp-nick-input"
+                      placeholder={`Give ${fullName} a title…`}
+                      value={nicknameInput}
+                      onChange={(e) => {
+                        setNicknameInput(e.target.value);
+                        if (composerFeedback) setComposerFeedback(null);
+                      }}
+                    />
+                  </div>
+
+                  <div className="sp-field">
+                    <div className="sp-field-row">
+                      <label className="sp-field-lb" htmlFor="tp-title-reason">
+                        Why this title? <em>optional</em>
+                      </label>
+                      <span
+                        className={`sp-field-count ${
+                          TITLE_REASON_MAX - titleReason.length <= 20 ? 'warn' : ''
+                        }`}
+                      >
+                        {titleReason.length}/{TITLE_REASON_MAX}
+                      </span>
+                    </div>
+                    <textarea
+                      id="tp-title-reason"
+                      rows={3}
+                      maxLength={TITLE_REASON_MAX}
+                      className="sp-note-input sp-nick-reason-input"
+                      placeholder="Share the classroom memory or reason behind this title…"
+                      value={titleReason}
+                      onChange={(e) => {
+                        setTitleReason(e.target.value);
+                        if (composerFeedback) setComposerFeedback(null);
+                      }}
+                    />
+                  </div>
+
                   <button
                     type="submit"
                     className="sp-pill-btn sp-post-btn"
