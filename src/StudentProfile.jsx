@@ -1321,7 +1321,7 @@ export default function StudentProfile({
                   ],{'\n'}
                 </>
               )}
-              {'  '}batch: <span className="s">"JNV Varanasi 2025–26 ✨"</span>
+              {'  '}batch: <span className="s">"JNV Varanasi 2025–27 ✨"</span>
               {'\n'}
               {'}'};
             </pre>
