@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import StudentProfile from './StudentProfile.jsx';
 import TeacherProfile from './TeacherProfile.jsx';
 import LoginPage from './LoginPage.jsx';
+import { formatTeacherHonorific } from './teacherFormat.js';
 import './App.css';
 
 const EditStudio = lazy(() => import('./EditStudio.jsx'));
@@ -348,6 +349,7 @@ function TeacherCard({ teacher, index, onSelect }) {
   const sub =
     [teacher.subject, teacher.designation].filter(Boolean).join(' · ') || 'Faculty · JNV Varanasi';
   const slug = encodeURIComponent(getStudentSlug(teacher));
+  const { shortName } = formatTeacherHonorific(teacher);
   return (
     <a
       className="id teacher-id"
@@ -361,7 +363,7 @@ function TeacherCard({ teacher, index, onSelect }) {
       <div className={`ph ${badgeColors[(index + 4) % badgeColors.length]}`}>
         <Photo person={teacher} w={400} />
       </div>
-      <strong>{teacher.name}</strong>
+      <strong>{shortName}</strong>
       <small>{sub}</small>
       <em>{teacher.bio || 'Guiding Batch 2025–27'}</em>
     </a>

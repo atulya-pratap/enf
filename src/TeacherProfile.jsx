@@ -1,48 +1,13 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { flushSync } from 'react-dom';
 import ReadMoreText from './ReadMoreText.jsx';
+import { formatTeacherHonorific } from './teacherFormat.js';
 import './StudentProfile.css';
 
 const PROFILE_FONTS =
   'https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Playfair+Display:ital,wght@0,600;1,500&family=Poppins:wght@300;400;500;600&display=swap';
 
 const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
-
-const FEMALE_TEACHER_NAMES = new Set([
-  'pooja', 'priya', 'ananya', 'sunita', 'anita', 'neha', 'rekha', 'meena',
-  'kavita', 'seema', 'geeta', 'mamta', 'archana', 'vandana', 'shashi', 'jyoti',
-  'swati', 'nidhi', 'divya', 'kiran', 'pushpa', 'usha', 'babita', 'sapna',
-  'arti', 'rani', 'suman', 'renu', 'alka', 'shobha', 'asha', 'preeti', 'kirti',
-  'shalini', 'pallavi', 'shweta', 'ritu', 'sonam', 'deepa', 'rashmi',
-]);
-
-const formatTeacherHonorific = (teacher) => {
-  const raw = clean(teacher?.name) || 'Mentor';
-  const gender = clean(teacher?.gender).toLowerCase();
-  const isFemale =
-    gender === 'female' ||
-    gender === 'f' ||
-    /\b(ma'?am|mam|madam|mrs\.?|ms\.?|miss)\b/i.test(raw);
-
-  const stripped = raw
-    .replace(/^(mr\.?|mrs\.?|ms\.?|miss|dr\.?|prof\.?)\s+/i, '')
-    .replace(/\s+\b(sir|ma'?am|mam|madam)\b\.?$/i, '')
-    .trim();
-
-  const parts = stripped.split(/\s+/).filter(Boolean);
-  let baseName = parts[0] || stripped || 'Mentor';
-  if (parts.length > 1 && /^[A-Za-z]\.?$/.test(parts[0])) {
-    baseName = `${parts[0]} ${parts[1]}`;
-  }
-
-  const firstWord = (parts[0] || '').replace(/\./g, '').toLowerCase();
-  const honorific = isFemale || FEMALE_TEACHER_NAMES.has(firstWord) ? "Ma'am" : 'Sir';
-
-  return {
-    shortName: `${baseName} ${honorific}`,
-    fullName: raw,
-  };
-};
 
 const NICK_SKIES = [
   { pts: [[6, 66], [30, 40], [54, 54], [82, 24], [106, 42], [134, 14]], big: [3, 5] },
