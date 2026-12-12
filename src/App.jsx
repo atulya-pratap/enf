@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import StudentProfile from './StudentProfile.jsx';
 import TeacherProfile from './TeacherProfile.jsx';
 import LoginPage from './LoginPage.jsx';
-import ExclusiveVault from './ExclusiveVault.jsx';
-import ExclusiveInsights from './ExclusiveInsights.jsx';
-import InboxPage from './InboxPage.jsx';
 import './App.css';
+
+const EditStudio = lazy(() => import('./EditStudio.jsx'));
+const ExclusiveInsights = lazy(() => import('./ExclusiveInsights.jsx'));
+const InboxPage = lazy(() => import('./InboxPage.jsx'));
 
 // Publishable key: safe to ship, but keep Row Level Security ON (public = read-only) for the student table.
 const supabase = createClient('https://pzplzdgdlnjfwbklxbfd.supabase.co', 'sb_publishable_N3pli21Nl9PtLXeFkiuizg_W5Aw5MpM');
@@ -2269,33 +2270,35 @@ export default function App() {
         />
       ) : page === 'inbox' ? (
         currentUser ? (
-          <InboxPage
-            currentUser={currentUser}
-            isAdmin={isAdmin}
-            students={people}
-            teachers={teachers}
-            directMessages={directMessagesData}
-            announcements={announcementsData}
-            likes={profileLikesData}
-            vibes={profileVibesData}
-            notes={resolvedProfileNotes}
-            nicknames={resolvedNicknames}
-            seenIds={seenNotifIds}
-            onMarkSeen={markNotifsSeen}
-            onMarkMessageRead={handleMarkMessageRead}
-            onMarkAllRead={handleMarkAllInboxRead}
-            onSendMessage={handleSendDirectMessage}
-            onDeleteMessage={handleDeleteDirectMessage}
-            onCreateAnnouncement={handleCreateAnnouncement}
-            onOpenProfile={(student) => openProfile(student, 'inbox')}
-            onOpenTeacherProfile={(mentor) => openTeacherProfile(mentor, 'inbox')}
-            onOpenWriteStudio={(tabName) => {
-              window.location.hash = tabName ? `vault/${tabName}` : currentUser.isTeacher ? 'vault/edit' : 'vault';
-            }}
-            onOpenExclusive={() => { window.location.hash = 'exclusive'; }}
-            onLogout={handleLogout}
-            onBack={() => { window.location.hash = 'top'; }}
-          />
+          <Suspense fallback={<main className="wrap page"><p className="sub">Loading Inbox…</p></main>}>
+            <InboxPage
+              currentUser={currentUser}
+              isAdmin={isAdmin}
+              students={people}
+              teachers={teachers}
+              directMessages={directMessagesData}
+              announcements={announcementsData}
+              likes={profileLikesData}
+              vibes={profileVibesData}
+              notes={resolvedProfileNotes}
+              nicknames={resolvedNicknames}
+              seenIds={seenNotifIds}
+              onMarkSeen={markNotifsSeen}
+              onMarkMessageRead={handleMarkMessageRead}
+              onMarkAllRead={handleMarkAllInboxRead}
+              onSendMessage={handleSendDirectMessage}
+              onDeleteMessage={handleDeleteDirectMessage}
+              onCreateAnnouncement={handleCreateAnnouncement}
+              onOpenProfile={(student) => openProfile(student, 'inbox')}
+              onOpenTeacherProfile={(mentor) => openTeacherProfile(mentor, 'inbox')}
+              onOpenWriteStudio={(tabName) => {
+                window.location.hash = tabName ? `vault/${tabName}` : currentUser.isTeacher ? 'vault/edit' : 'vault';
+              }}
+              onOpenExclusive={() => { window.location.hash = 'exclusive'; }}
+              onLogout={handleLogout}
+              onBack={() => { window.location.hash = 'top'; }}
+            />
+          </Suspense>
         ) : (
           <LoginPage
             students={peopleData}
@@ -2307,25 +2310,27 @@ export default function App() {
         )
       ) : page === 'exclusive' ? (
         currentUser ? (
-          <ExclusiveInsights
-            currentUser={currentUser}
-            students={people}
-            teachers={teachers}
-            submissions={resolvedSubmissions}
-            likes={profileLikesData}
-            vibes={profileVibesData}
-            nicknames={resolvedNicknames}
-            notes={resolvedProfileNotes}
-            confessions={confessionsData}
-            unreadInboxCount={unreadInboxCount}
-            onOpenProfile={(student) => openProfile(student, 'exclusive')}
-            onOpenTeacherProfile={(mentor) => openTeacherProfile(mentor, 'exclusive')}
-            onOpenWriteStudio={(tabName) => {
-              window.location.hash = tabName ? `vault/${tabName}` : currentUser.isTeacher ? 'vault/edit' : 'vault';
-            }}
-            onOpenInbox={() => { window.location.hash = 'inbox'; }}
-            onBack={() => { window.location.hash = 'top'; }}
-          />
+          <Suspense fallback={<main className="wrap page"><p className="sub">Loading Exclusive Insights…</p></main>}>
+            <ExclusiveInsights
+              currentUser={currentUser}
+              students={people}
+              teachers={teachers}
+              submissions={resolvedSubmissions}
+              likes={profileLikesData}
+              vibes={profileVibesData}
+              nicknames={resolvedNicknames}
+              notes={resolvedProfileNotes}
+              confessions={confessionsData}
+              unreadInboxCount={unreadInboxCount}
+              onOpenProfile={(student) => openProfile(student, 'exclusive')}
+              onOpenTeacherProfile={(mentor) => openTeacherProfile(mentor, 'exclusive')}
+              onOpenWriteStudio={(tabName) => {
+                window.location.hash = tabName ? `vault/${tabName}` : currentUser.isTeacher ? 'vault/edit' : 'vault';
+              }}
+              onOpenInbox={() => { window.location.hash = 'inbox'; }}
+              onBack={() => { window.location.hash = 'top'; }}
+            />
+          </Suspense>
         ) : (
           <LoginPage
             students={peopleData}
@@ -2337,23 +2342,25 @@ export default function App() {
         )
       ) : page === 'vault' ? (
         currentUser ? (
-          <ExclusiveVault
-            currentUser={currentUser}
-            students={people}
-            submissions={resolvedSubmissions}
-            confessions={confessionsData}
-            activityLogs={activityLogs}
-            initialTab={vaultTab}
-            unreadInboxCount={unreadInboxCount}
-            onOpenProfile={(student) => openProfile(student, 'vault')}
-            onOpenExclusive={() => { window.location.hash = 'exclusive'; }}
-            onOpenInbox={() => { window.location.hash = 'inbox'; }}
-            onUpdateProfile={handleUpdateOwnProfile}
-            onCreateSubmission={handleCreateSubmission}
-            onCreateConfession={handleCreateConfession}
-            onLogout={handleLogout}
-            onBack={() => { window.location.hash = 'top'; }}
-          />
+          <Suspense fallback={<main className="wrap page"><p className="sub">Loading Edit Studio…</p></main>}>
+            <EditStudio
+              currentUser={currentUser}
+              students={people}
+              submissions={resolvedSubmissions}
+              confessions={confessionsData}
+              activityLogs={activityLogs}
+              initialTab={vaultTab}
+              unreadInboxCount={unreadInboxCount}
+              onOpenProfile={(student) => openProfile(student, 'vault')}
+              onOpenExclusive={() => { window.location.hash = 'exclusive'; }}
+              onOpenInbox={() => { window.location.hash = 'inbox'; }}
+              onUpdateProfile={handleUpdateOwnProfile}
+              onCreateSubmission={handleCreateSubmission}
+              onCreateConfession={handleCreateConfession}
+              onLogout={handleLogout}
+              onBack={() => { window.location.hash = 'top'; }}
+            />
+          </Suspense>
         ) : (
           <LoginPage
             students={peopleData}

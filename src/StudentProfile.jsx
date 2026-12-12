@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { flushSync } from 'react-dom';
+import ReadMoreText from './ReadMoreText.jsx';
 import './StudentProfile.css';
 
 const PROFILE_FONTS =
@@ -1223,11 +1224,11 @@ export default function StudentProfile({
 
           {bioLines.length > 0 && (
             <div className="sp-card sp-bio">
-              <p className="sp-hand">{bioLines[0]}</p>
+              <ReadMoreText text={bioLines[0]} maxWords={60} className="sp-hand" />
               {bioLines.slice(1).map((line, idx) => (
                 <React.Fragment key={idx}>
                   <p className="sp-sep">✦</p>
-                  <p className="sp-serif">{line}</p>
+                  <ReadMoreText text={line} maxWords={60} className="sp-serif" />
                 </React.Fragment>
               ))}
             </div>
@@ -1576,7 +1577,7 @@ export default function StudentProfile({
               {navMeans && (
                 <div className="sp-card sp-it">
                   <h3>What Navodaya means</h3>
-                  <p>{navMeans}</p>
+                  <ReadMoreText text={navMeans} maxWords={60} />
                 </div>
               )}
 
@@ -1592,7 +1593,7 @@ export default function StudentProfile({
                       ))}
                     </div>
                   ) : (
-                    <p>{jnvMemory}</p>
+                    <ReadMoreText text={jnvMemory} maxWords={60} />
                   )}
                 </div>
               )}
@@ -1600,7 +1601,11 @@ export default function StudentProfile({
               {willMiss && (
                 <div className="sp-card sp-it">
                   <h3>What I’ll miss</h3>
-                  {willMiss.length <= 28 ? <p className="sp-big">{willMiss}</p> : <p>{willMiss}</p>}
+                  {willMiss.length <= 28 ? (
+                    <p className="sp-big">{willMiss}</p>
+                  ) : (
+                    <ReadMoreText text={willMiss} maxWords={60} />
+                  )}
                 </div>
               )}
 
@@ -1608,14 +1613,16 @@ export default function StudentProfile({
                 <div className="sp-card sp-it">
                   <h3>Favourite teacher</h3>
                   <p>{favTeacher}</p>
-                  {favTeacherReason && <p className="sp-mut">Why? {favTeacherReason}</p>}
+                  {favTeacherReason && (
+                    <ReadMoreText text={favTeacherReason} maxWords={60} className="sp-mut" prefix="Why? " />
+                  )}
                 </div>
               )}
 
               {jnvChanged && (
                 <div className="sp-card sp-it">
                   <h3>How JNV changed me</h3>
-                  <p>{jnvChanged}</p>
+                  <ReadMoreText text={jnvChanged} maxWords={60} />
                 </div>
               )}
             </div>
@@ -1651,7 +1658,9 @@ export default function StudentProfile({
                       }}
                     />
                   )}
-                  {(work.content || work.excerpt) && <p>{work.content || work.excerpt}</p>}
+                  {(work.content || work.excerpt) && (
+                    <ReadMoreText text={work.content || work.excerpt} maxWords={60} />
+                  )}
                 </div>
               ))}
             </div>
@@ -1791,7 +1800,7 @@ export default function StudentProfile({
             <div className="sp-card sp-last">
               <span className="sp-lb">One more thing…</span>
               {extraTitle && <div className="sp-bas">{extraTitle}</div>}
-              {extraBrief && <p>{extraBrief}</p>}
+              {extraBrief && <ReadMoreText text={extraBrief} maxWords={60} />}
             </div>
           </section>
         )}
@@ -2074,7 +2083,11 @@ export default function StudentProfile({
                     </button>
                   )}
                 </div>
-                <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{n.text}</p>
+                <ReadMoreText
+                  text={n.text}
+                  maxWords={60}
+                  style={{ margin: 0, whiteSpace: 'pre-line' }}
+                />
               </div>
             );
           })}

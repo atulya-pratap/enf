@@ -198,7 +198,7 @@ function ConfessionCard({ confession, number }) {
   );
 }
 
-export default function ExclusiveVault({
+export default function EditStudio({
   currentUser,
   students,
   submissions = [],

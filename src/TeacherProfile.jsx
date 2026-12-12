@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { flushSync } from 'react-dom';
+import ReadMoreText from './ReadMoreText.jsx';
 import './StudentProfile.css';
 
 const PROFILE_FONTS =
@@ -1163,17 +1164,19 @@ export default function TeacherProfile({
 
           {(bioLines.length > 0 || aboutBrief) && (
             <div className="sp-card sp-bio">
-              {bioLines.length > 0 && <p className="sp-hand">{bioLines[0]}</p>}
+              {bioLines.length > 0 && (
+                <ReadMoreText text={bioLines[0]} maxWords={60} className="sp-hand" />
+              )}
               {bioLines.slice(1).map((line, idx) => (
                 <React.Fragment key={idx}>
                   <p className="sp-sep">✦</p>
-                  <p className="sp-serif">{line}</p>
+                  <ReadMoreText text={line} maxWords={60} className="sp-serif" />
                 </React.Fragment>
               ))}
               {aboutBrief && (
                 <>
                   {bioLines.length > 0 && <p className="sp-sep">✦</p>}
-                  <p className="sp-about-prose">{aboutBrief}</p>
+                  <ReadMoreText text={aboutBrief} maxWords={60} className="sp-about-prose" />
                 </>
               )}
             </div>
@@ -1452,14 +1455,14 @@ export default function TeacherProfile({
               {batchMemory && (
                 <div className="sp-card sp-it">
                   <h3>Unforgettable Memory with Our Batch</h3>
-                  <p>{batchMemory}</p>
+                  <ReadMoreText text={batchMemory} maxWords={60} />
                 </div>
               )}
 
               {messageToBatch && (
                 <div className="sp-card sp-it">
                   <h3>Blessings &amp; Farewell Note</h3>
-                  <p>{messageToBatch}</p>
+                  <ReadMoreText text={messageToBatch} maxWords={60} />
                 </div>
               )}
             </div>
@@ -1580,7 +1583,7 @@ export default function TeacherProfile({
                 .filter((s) => s.reason && !/^(none|i don't know)$/i.test(s.reason))
                 .map((s) => (
                   <div className="sp-tarif-quote" key={`q-${s.id}`}>
-                    <p>“{s.reason}”</p>
+                    <ReadMoreText text={s.reason} maxWords={60} prefix="“" suffix="”" />
                     <small>— {s.studentName}</small>
                   </div>
                 ))}
@@ -1859,7 +1862,11 @@ export default function TeacherProfile({
                     </button>
                   )}
                 </div>
-                <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{n.text}</p>
+                <ReadMoreText
+                  text={n.text}
+                  maxWords={60}
+                  style={{ margin: 0, whiteSpace: 'pre-line' }}
+                />
               </div>
             );
           })}
