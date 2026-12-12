@@ -4,6 +4,7 @@ import StudentProfile from './StudentProfile.jsx';
 import TeacherProfile from './TeacherProfile.jsx';
 import LoginPage from './LoginPage.jsx';
 import ExclusiveVault from './ExclusiveVault.jsx';
+import ExclusiveInsights from './ExclusiveInsights.jsx';
 import './App.css';
 
 // Publishable key: safe to ship, but keep Row Level Security ON (public = read-only) for the student table.
@@ -509,7 +510,8 @@ export default function App() {
 
   const isProfile = hash.startsWith('profile/');
   const isTeacherProfile = hash.startsWith('teacher/');
-  const isVault = hash === 'vault' || hash.startsWith('vault/');
+  const isExclusive = hash === 'exclusive' || hash === 'vault/wrapped';
+  const isVault = !isExclusive && (hash === 'vault' || hash.startsWith('vault/'));
   const vaultTab = hash.startsWith('vault/') ? hash.slice('vault/'.length) : 'confessions';
   const profileSlug = isProfile ? decodeURIComponent(hash.slice('profile/'.length)) : null;
   const teacherSlug = isTeacherProfile ? decodeURIComponent(hash.slice('teacher/'.length)) : null;
@@ -519,17 +521,19 @@ export default function App() {
       ? 'teacher-profile'
       : hash === 'login'
         ? 'login'
-        : isVault
-          ? 'vault'
-          : hash === 'people'
-            ? 'people'
-            : hash === 'all-stories'
-              ? 'all-stories'
-              : hash === 'all-photos'
-                ? 'all-photos'
-                : hash === 'all-creative'
-                  ? 'all-creative'
-                  : 'home';
+        : isExclusive
+          ? 'exclusive'
+          : isVault
+            ? 'vault'
+            : hash === 'people'
+              ? 'people'
+              : hash === 'all-stories'
+                ? 'all-stories'
+                : hash === 'all-photos'
+                  ? 'all-photos'
+                  : hash === 'all-creative'
+                    ? 'all-creative'
+                    : 'home';
 
   useEffect(() => {
     if (page === 'profile' || page === 'teacher-profile') return undefined;
@@ -540,6 +544,7 @@ export default function App() {
       page === 'all-creative' ||
       page === 'login' ||
       page === 'vault' ||
+      page === 'exclusive' ||
       !hash ||
       hash === 'top'
     ) {
@@ -1079,7 +1084,9 @@ export default function App() {
     } else if (page === 'login') {
       document.title = `Login · ${m.brand}`;
     } else if (page === 'vault') {
-      document.title = `Batch Vault · ${m.brand}`;
+      document.title = `Write & Edit · ${m.brand}`;
+    } else if (page === 'exclusive') {
+      document.title = `Exclusive Insights · ${m.brand}`;
     } else if (page === 'all-stories') {
       document.title = `All Stories · ${m.brand}`;
     } else if (page === 'all-photos') {
@@ -1145,7 +1152,7 @@ export default function App() {
         meta: { teacher_name: validTeacher.name, role: 'teacher' },
       });
       say(`Welcome, ${validTeacher.name}! 🎓`);
-      window.location.hash = 'vault/edit';
+      window.location.hash = isExclusive ? 'exclusive' : 'vault/edit';
       return;
     }
 
@@ -1190,7 +1197,7 @@ export default function App() {
       },
     });
     say(`Welcome back, ${validRecord.name.split(' ')[0]}! ✨`);
-    window.location.hash = 'vault';
+    window.location.hash = isExclusive ? 'exclusive' : 'vault';
   };
 
   const handleLogout = useCallback(() => {
@@ -1205,7 +1212,10 @@ export default function App() {
       localStorage.removeItem(SESSION_ROLE_KEY);
     } catch {}
     say('Signed out');
-    if (window.location.hash.startsWith('#vault')) {
+    if (
+      window.location.hash.startsWith('#vault') ||
+      window.location.hash.startsWith('#exclusive')
+    ) {
       window.location.hash = 'top';
     }
   }, [say, trackActivity, flushProfileDwell]);
@@ -1697,6 +1707,9 @@ export default function App() {
         onOpenVault={(tabName) => {
           window.location.hash = tabName ? `vault/${tabName}` : 'vault';
         }}
+        onOpenExclusive={() => {
+          window.location.hash = 'exclusive';
+        }}
         onOpenPeople={() => {
           window.location.hash = 'people';
         }}
@@ -1737,6 +1750,9 @@ export default function App() {
         onOpenMyProfile={() => currentUser && openProfile(currentUser, 'my_profile_menu')}
         onOpenVault={(tabName) => {
           window.location.hash = tabName ? `vault/${tabName}` : 'vault';
+        }}
+        onOpenExclusive={() => {
+          window.location.hash = 'exclusive';
         }}
         onOpenPeople={() => {
           window.location.hash = 'people';
@@ -1795,7 +1811,10 @@ export default function App() {
           <nav aria-label="Main">
             {links.slice(1).map(navLink)}
             <a href={currentUser ? '#vault' : '#login'} className={page === 'vault' ? 'on' : ''}>
-              {currentUser ? 'Vault ✨' : 'Vault 🔒'}
+              {currentUser ? 'Write & Edit' : 'Write 🔒'}
+            </a>
+            <a href={currentUser ? '#exclusive' : '#login'} className={page === 'exclusive' ? 'on' : ''}>
+              {currentUser ? 'Exclusive ✨' : 'Exclusive 🔒'}
             </a>
           </nav>
 
@@ -1882,24 +1901,26 @@ export default function App() {
                         <span className="ud-arr">›</span>
                       </button>
 
-                      {!currentUser.isTeacher && (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="ud-item"
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            window.location.hash = 'vault/submit';
-                          }}
-                        >
-                          <span className="ud-ico">🎨</span>
-                          <span className="ud-txt">
-                            <b>Post Story / Art</b>
-                            <small>Publish under your profile</small>
-                          </span>
-                          <span className="ud-arr">›</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ud-item"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          window.location.hash = currentUser.isTeacher ? 'vault/edit' : 'vault';
+                        }}
+                      >
+                        <span className="ud-ico">✍️</span>
+                        <span className="ud-txt">
+                          <b>Write &amp; Edit Studio</b>
+                          <small>
+                            {currentUser.isTeacher
+                              ? 'Edit your mentor card'
+                              : 'Edit card, post story/art, confessions & feed'}
+                          </small>
+                        </span>
+                        <span className="ud-arr">›</span>
+                      </button>
 
                       <button
                         type="button"
@@ -1907,39 +1928,16 @@ export default function App() {
                         className="ud-item"
                         onClick={() => {
                           setUserMenuOpen(false);
-                          window.location.hash = 'vault/edit';
+                          window.location.hash = 'exclusive';
                         }}
                       >
-                        <span className="ud-ico">✍️</span>
+                        <span className="ud-ico">✨</span>
                         <span className="ud-txt">
-                          <b>{currentUser.isTeacher ? 'Edit Mentor Card' : 'Edit My Card'}</b>
-                          <small>
-                            {currentUser.isTeacher
-                              ? 'Bio, dialogue, song & message'
-                              : 'Bio, quote, song & confession'}
-                          </small>
+                          <b>Exclusive Insights</b>
+                          <small>Batch Wrapped, Maggi index &amp; similarity</small>
                         </span>
                         <span className="ud-arr">›</span>
                       </button>
-
-                      {!currentUser.isTeacher && (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="ud-item"
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            window.location.hash = 'vault';
-                          }}
-                        >
-                          <span className="ud-ico">🔐</span>
-                          <span className="ud-txt">
-                            <b>Batch Vault</b>
-                            <small>Confessions, Wrapped &amp; feed</small>
-                          </span>
-                          <span className="ud-arr">›</span>
-                        </button>
-                      )}
 
                       <button
                         type="button"
@@ -1995,6 +1993,33 @@ export default function App() {
           onLoginSuccess={handleLoginSuccess}
           onBack={() => { window.location.hash = 'top'; }}
         />
+      ) : page === 'exclusive' ? (
+        currentUser ? (
+          <ExclusiveInsights
+            currentUser={currentUser}
+            students={people}
+            teachers={teachers}
+            submissions={resolvedSubmissions}
+            likes={profileLikesData}
+            vibes={profileVibesData}
+            nicknames={resolvedNicknames}
+            confessions={confessionsData}
+            onOpenProfile={(student) => openProfile(student, 'exclusive')}
+            onOpenTeacherProfile={(mentor) => openTeacherProfile(mentor, 'exclusive')}
+            onOpenWriteStudio={(tabName) => {
+              window.location.hash = tabName ? `vault/${tabName}` : currentUser.isTeacher ? 'vault/edit' : 'vault';
+            }}
+            onBack={() => { window.location.hash = 'top'; }}
+          />
+        ) : (
+          <LoginPage
+            students={peopleData}
+            teachers={teachersData}
+            loading={loading}
+            onLoginSuccess={handleLoginSuccess}
+            onBack={() => { window.location.hash = 'top'; }}
+          />
+        )
       ) : page === 'vault' ? (
         currentUser ? (
           <ExclusiveVault
@@ -2005,6 +2030,7 @@ export default function App() {
             activityLogs={activityLogs}
             initialTab={vaultTab}
             onOpenProfile={(student) => openProfile(student, 'vault')}
+            onOpenExclusive={() => { window.location.hash = 'exclusive'; }}
             onUpdateProfile={handleUpdateOwnProfile}
             onCreateSubmission={handleCreateSubmission}
             onCreateConfession={handleCreateConfession}
@@ -2345,8 +2371,8 @@ export default function App() {
               <div className="cta">
                 <a className="btn solid" href="#people">Meet the batch &amp; mentors</a>
                 {currentUser ? (
-                  <a className="btn" href="#vault">
-                    {currentUser.isTeacher ? 'Edit Mentor Card ✨' : 'Open Batch Vault ✨'}
+                  <a className="btn" href={currentUser.isTeacher ? '#vault/edit' : '#vault'}>
+                    Write &amp; Edit ✍️
                   </a>
                 ) : (
                   <a className="btn" href="#login">Login 🔒</a>
@@ -2360,20 +2386,25 @@ export default function App() {
                     <strong>Welcome back, {currentUser.name}!</strong>
                     <p>
                       {currentUser.isTeacher
-                        ? 'Your faculty mentor dashboard is ready — customize your card & read student tributes.'
-                        : 'Full stories, high-res gallery, secret confessions & publishing are unlocked.'}
+                        ? 'Update your mentor card in Write & Edit, or explore Batch Insights in Exclusive.'
+                        : 'Edit your card, post work & confessions in Write & Edit, or explore batch insights in Exclusive.'}
                     </p>
                   </div>
-                  <a className="btn solid small" href="#vault">
-                    {currentUser.isTeacher ? 'Mentor Card →' : 'Enter Vault →'}
-                  </a>
+                  <div className="vip-actions">
+                    <a className="btn small" href={currentUser.isTeacher ? '#vault/edit' : '#vault'}>
+                      Write &amp; Edit →
+                    </a>
+                    <a className="btn solid small" href="#exclusive">
+                      Exclusive ✨
+                    </a>
+                  </div>
                 </div>
               ) : (
                 <div className="vip-banner locked">
                   <div>
                     <span className="vip-tag">🔒 Batch 2025-27 Exclusive</span>
                     <strong>Student or Faculty at JNV Varanasi?</strong>
-                    <p>Log in with your assigned keyword to unlock your profile editor, tributes &amp; batch vault.</p>
+                    <p>Log in with your assigned keyword to unlock Write &amp; Edit and Exclusive Batch Insights.</p>
                   </div>
                   <a className="btn small" href="#login">Login →</a>
                 </div>
@@ -2384,8 +2415,13 @@ export default function App() {
                   <li key={c.to}><a href={`#${c.to}`}><b>{c.p}</b>{c.t}</a></li>
                 ))}
                 <li>
-                  <a href={currentUser ? '#vault' : '#login'}>
-                    <b>20</b>{currentUser ? 'The Batch Vault (Unlocked ✨)' : 'The Batch Vault (Members Only 🔒)'}
+                  <a href={currentUser ? (currentUser.isTeacher ? '#vault/edit' : '#vault') : '#login'}>
+                    <b>19</b>{currentUser ? 'Write & Edit Studio (Unlocked ✍️)' : 'Write & Edit Studio (Members Only 🔒)'}
+                  </a>
+                </li>
+                <li>
+                  <a href={currentUser ? '#exclusive' : '#login'}>
+                    <b>20</b>{currentUser ? 'Exclusive Insights — Wrapped, Maggi & Matches ✨' : 'Exclusive Insights (Members Only 🔒)'}
                   </a>
                 </li>
               </ul>
@@ -2622,7 +2658,8 @@ export default function App() {
           <p className="sign">{m.footerSign}</p>
           <nav aria-label="Footer">
             {links.slice(1).map(navLink)}
-            <a href={currentUser ? '#vault' : '#login'}>{currentUser ? 'Batch Vault' : 'Login'}</a>
+            <a href={currentUser ? '#vault' : '#login'}>{currentUser ? 'Write & Edit' : 'Login'}</a>
+            {currentUser && <a href="#exclusive">Exclusive</a>}
           </nav>
           <p className="fine">{m.finePrint}</p>
         </div>
@@ -2646,11 +2683,11 @@ export default function App() {
         })}
         <a
           href={currentUser ? '#vault' : '#login'}
-          className={page === 'vault' || page === 'login' ? 'on' : ''}
-          aria-current={page === 'vault' || page === 'login' ? 'page' : undefined}
+          className={page === 'vault' || page === 'exclusive' || page === 'login' ? 'on' : ''}
+          aria-current={page === 'vault' || page === 'exclusive' || page === 'login' ? 'page' : undefined}
         >
           <DockIcon name="Vault" />
-          <span>{currentUser ? 'Vault' : 'Login'}</span>
+          <span>{currentUser ? 'Studio' : 'Login'}</span>
         </a>
       </nav>
 

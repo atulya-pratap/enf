@@ -205,6 +205,7 @@ export default function ExclusiveVault({
   activityLogs,
   initialTab = 'confessions',
   onOpenProfile,
+  onOpenExclusive,
   onUpdateProfile,
   onCreateSubmission,
   onCreateConfession,
@@ -216,12 +217,13 @@ export default function ExclusiveVault({
 
   useEffect(() => {
     if (isTeacher) {
-      if (['edit', 'wrapped', 'activity'].includes(initialTab)) setTab(initialTab);
-      else setTab('edit');
+      setTab('edit');
       return;
     }
-    if (['confessions', 'wrapped', 'activity', 'edit', 'submit'].includes(initialTab)) {
+    if (['confessions', 'activity', 'edit', 'submit'].includes(initialTab)) {
       setTab(initialTab);
+    } else {
+      setTab('confessions');
     }
   }, [initialTab, isTeacher]);
 
@@ -285,27 +287,6 @@ export default function ExclusiveVault({
     () => submissions.filter((s) => String(s.student_id) === String(currentUser.id)),
     [submissions, currentUser.id]
   );
-
-  const stats = useMemo(() => {
-    const total = students.length;
-    const maths = students.filter((s) => clean(s.section).toLowerCase() === 'maths').length;
-    const bio = students.filter((s) => clean(s.section).toLowerCase() === 'bio').length;
-
-    const houseCounts = ['Aravali', 'Nilgiri', 'Shivalik', 'Udaygiri'].map((h) => ({
-      name: h,
-      count: students.filter((s) => clean(s.house) === h).length,
-    }));
-
-    const goals = students.map((s) => clean(s.future_goal)).filter(Boolean);
-    const doctors = goals.filter((g) => /doctor|dermatologist|neurosurgeon|medical/i.test(g)).length;
-    const engineers = goals.filter((g) => /engineer|iit|software/i.test(g)).length;
-
-    const maggieMentions = students.filter((s) =>
-      `${clean(s.favourite_jnv_memory)} ${clean(s.navodaya_means)}`.toLowerCase().includes('magg')
-    ).length;
-
-    return { total, maths, bio, houseCounts, doctors, engineers, maggieMentions };
-  }, [students]);
 
   const handlePostConfession = async (e) => {
     e.preventDefault();
@@ -404,6 +385,20 @@ export default function ExclusiveVault({
         <a href="#top" className="btn small" onClick={(e) => { e.preventDefault(); onBack(); }}>
           ← Back
         </a>
+
+        <div className="mode-switch-pills" role="navigation" aria-label="Switch workspace">
+          <span className="ms-pill on" aria-current="page">
+            ✍️ Write &amp; Edit
+          </span>
+          <button
+            type="button"
+            className="ms-pill"
+            onClick={() => onOpenExclusive?.()}
+          >
+            ✨ Exclusive
+          </button>
+        </div>
+
         <button type="button" className="btn small" onClick={onLogout}>
           Log out
         </button>
@@ -453,28 +448,19 @@ export default function ExclusiveVault({
       </section>
 
       {isTeacher ? (
-        <div className="vault-tabs" role="tablist" aria-label="Mentor sections">
+        <div className="vault-tabs vault-tabs-1" role="tablist" aria-label="Mentor editor">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'edit'}
-            className={`vtab ${tab === 'edit' ? 'on' : ''}`}
+            className="vtab on"
             onClick={() => setTab('edit')}
           >
             ✍️ Edit My Mentor Card
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'wrapped'}
-            className={`vtab ${tab === 'wrapped' ? 'on' : ''}`}
-            onClick={() => setTab('wrapped')}
-          >
-            📊 Batch Wrapped
-          </button>
         </div>
       ) : (
-        <div className="vault-tabs" role="tablist" aria-label="Exclusive content sections">
+        <div className="vault-tabs vault-tabs-4" role="tablist" aria-label="Write & Edit sections">
           <button
             type="button"
             role="tab"
@@ -496,15 +482,6 @@ export default function ExclusiveVault({
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'wrapped'}
-            className={`vtab ${tab === 'wrapped' ? 'on' : ''}`}
-            onClick={() => setTab('wrapped')}
-          >
-            📊 Wrapped
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={tab === 'activity'}
             className={`vtab ${tab === 'activity' ? 'on' : ''}`}
             onClick={() => setTab('activity')}
@@ -515,10 +492,10 @@ export default function ExclusiveVault({
             type="button"
             role="tab"
             aria-selected={tab === 'edit'}
-            className={`vtab vtab-wide ${tab === 'edit' ? 'on' : ''}`}
+            className={`vtab ${tab === 'edit' ? 'on' : ''}`}
             onClick={() => setTab('edit')}
           >
-            ✍️ Edit My Profile Card
+            ✍️ Edit My Card
           </button>
         </div>
       )}
@@ -734,52 +711,7 @@ export default function ExclusiveVault({
         </section>
       )}
 
-      {/* TAB 3: Batch Wrapped */}
-      {tab === 'wrapped' && (
-        <section className="vault-sec">
-          <h3>Batch of 2025–27 · By the Numbers</h3>
-          <p className="sub">Live breakdown computed from all {stats.total} student records.</p>
-
-          <div className="stat-grid">
-            <div className="stat-box">
-              <strong>{stats.total}</strong>
-              <span>Total Classmates</span>
-            </div>
-            <div className="stat-box">
-              <strong>{stats.maths} / {stats.bio}</strong>
-              <span>Maths vs. Bio</span>
-            </div>
-            <div className="stat-box">
-              <strong>{stats.engineers} / {stats.doctors}</strong>
-              <span>Engineers / Doctors</span>
-            </div>
-            <div className="stat-box">
-              <strong>{stats.maggieMentions}×</strong>
-              <span>Maggi Mentions 🍜</span>
-            </div>
-          </div>
-
-          <div className="house-breakdown">
-            <h4>House Roster</h4>
-            {stats.houseCounts.map((h) => {
-              const pct = stats.total ? Math.round((h.count / stats.total) * 100) : 0;
-              return (
-                <div className="hbar-row" key={h.name}>
-                  <div className="hbar-lbl">
-                    <strong>{h.name} House</strong>
-                    <span>{h.count} students</span>
-                  </div>
-                  <div className="hbar-track">
-                    <div className="hbar-fill" style={{ width: `${Math.max(8, pct * 2.5)}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* TAB 4: Live Activity Feed (Students Only) */}
+      {/* Live Activity Feed (Students Only) */}
       {!isTeacher && tab === 'activity' && (
         <section className="vault-sec">
           <h3>Live Yearbook Updates</h3>

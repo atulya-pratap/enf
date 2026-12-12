@@ -153,6 +153,7 @@ export default function StudentProfile({
   onToggleTheme,
   onOpenMyProfile,
   onOpenVault,
+  onOpenExclusive,
   onOpenPeople,
   onOpenLogin,
   onLogout,
@@ -931,12 +932,14 @@ export default function StudentProfile({
                     <div className="sp-dd-info">
                       <strong>{currentUser.name}</strong>
                       <small>
-                        {[
-                          currentUser.house ? `${currentUser.house} House` : '',
-                          currentUser.section ? `XII ${currentUser.section}` : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
+                        {currentUser.isTeacher
+                          ? currentUser.subject || 'Faculty · JNV Varanasi'
+                          : [
+                              currentUser.house ? `${currentUser.house} House` : '',
+                              currentUser.section ? `XII ${currentUser.section}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
                       </small>
                     </div>
                   </div>
@@ -953,7 +956,7 @@ export default function StudentProfile({
                     >
                       <span className="sp-dd-ico">✨</span>
                       <span className="sp-dd-txt">
-                        <b>My Cosmic Profile</b>
+                        <b>{currentUser.isTeacher ? 'My Mentor Page' : 'My Cosmic Profile'}</b>
                         <small>Open your yearbook page</small>
                       </span>
                       <span className="sp-dd-arr">›</span>
@@ -965,30 +968,17 @@ export default function StudentProfile({
                       className="sp-dd-item"
                       onClick={() => {
                         setUserMenuOpen(false);
-                        onOpenVault?.('submit');
-                      }}
-                    >
-                      <span className="sp-dd-ico">🎨</span>
-                      <span className="sp-dd-txt">
-                        <b>Post Story / Art</b>
-                        <small>Publish under your profile</small>
-                      </span>
-                      <span className="sp-dd-arr">›</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="sp-dd-item"
-                      onClick={() => {
-                        setUserMenuOpen(false);
-                        onOpenVault?.('edit');
+                        onOpenVault?.(currentUser.isTeacher ? 'edit' : '');
                       }}
                     >
                       <span className="sp-dd-ico">✍️</span>
                       <span className="sp-dd-txt">
-                        <b>Edit My Card</b>
-                        <small>Bio, quote, song &amp; confession</small>
+                        <b>Write &amp; Edit Studio</b>
+                        <small>
+                          {currentUser.isTeacher
+                            ? 'Edit your mentor card'
+                            : 'Edit card, post story/art, confessions & feed'}
+                        </small>
                       </span>
                       <span className="sp-dd-arr">›</span>
                     </button>
@@ -999,13 +989,13 @@ export default function StudentProfile({
                       className="sp-dd-item"
                       onClick={() => {
                         setUserMenuOpen(false);
-                        onOpenVault?.('confessions');
+                        onOpenExclusive?.();
                       }}
                     >
-                      <span className="sp-dd-ico">🔐</span>
+                      <span className="sp-dd-ico">✨</span>
                       <span className="sp-dd-txt">
-                        <b>Batch Vault</b>
-                        <small>Confessions, Wrapped &amp; feed</small>
+                        <b>Exclusive Insights</b>
+                        <small>Batch Wrapped, Maggi index &amp; similarity</small>
                       </span>
                       <span className="sp-dd-arr">›</span>
                     </button>

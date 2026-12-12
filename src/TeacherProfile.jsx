@@ -128,6 +128,7 @@ export default function TeacherProfile({
   onToggleTheme,
   onOpenMyProfile,
   onOpenVault,
+  onOpenExclusive,
   onOpenPeople,
   onOpenLogin,
   onLogout,
@@ -916,35 +917,37 @@ export default function TeacherProfile({
                       className="sp-dd-item"
                       onClick={() => {
                         setUserMenuOpen(false);
-                        onOpenVault?.('edit');
+                        onOpenVault?.(currentUser.isTeacher ? 'edit' : '');
                       }}
                     >
                       <span className="sp-dd-ico">✍️</span>
                       <span className="sp-dd-txt">
-                        <b>Edit My Card</b>
-                        <small>Bio, quote, song &amp; message</small>
+                        <b>Write &amp; Edit Studio</b>
+                        <small>
+                          {currentUser.isTeacher
+                            ? 'Edit your mentor card'
+                            : 'Edit card, post story/art, confessions & feed'}
+                        </small>
                       </span>
                       <span className="sp-dd-arr">›</span>
                     </button>
 
-                    {!currentUser.isTeacher && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="sp-dd-item"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          onOpenVault?.('confessions');
-                        }}
-                      >
-                        <span className="sp-dd-ico">🔐</span>
-                        <span className="sp-dd-txt">
-                          <b>Batch Vault</b>
-                          <small>Confessions, Wrapped &amp; feed</small>
-                        </span>
-                        <span className="sp-dd-arr">›</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sp-dd-item"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onOpenExclusive?.();
+                      }}
+                    >
+                      <span className="sp-dd-ico">✨</span>
+                      <span className="sp-dd-txt">
+                        <b>Exclusive Insights</b>
+                        <small>Batch Wrapped, Maggi index &amp; similarity</small>
+                      </span>
+                      <span className="sp-dd-arr">›</span>
+                    </button>
 
                     <button
                       type="button"
