@@ -694,18 +694,36 @@ export default function App() {
     })();
   }, []);
 
+  // Supabase PostgREST caps responses at 1,000 rows per request regardless of .limit();
+  // paginate in 1,000-row chunks ordered by primary key so all rows are loaded.
+  const fetchAllRows = useCallback(async (buildQuery, pageSize = 1000) => {
+    const all = [];
+    for (let from = 0; from < 100000; from += pageSize) {
+      const { data, error } = await buildQuery().range(from, from + pageSize - 1);
+      if (error) return { data: all.length ? all : null, error };
+      if (!Array.isArray(data) || data.length === 0) break;
+      all.push(...data);
+      if (data.length < pageSize) break;
+    }
+    return { data: all, error: null };
+  }, []);
+
   // Fetch real profile likes & real vibe counts from Supabase
   const loadEngagement = useCallback(async () => {
     try {
       const [likesRes, vibesRes] = await Promise.all([
-        supabase
-          .from('profile_likes')
-          .select('id, target_student_id, liker_student_id, created_at')
-          .limit(10000),
-        supabase
-          .from('profile_vibes')
-          .select('id, target_student_id, vibe_key')
-          .limit(20000),
+        fetchAllRows(() =>
+          supabase
+            .from('profile_likes')
+            .select('id, target_student_id, liker_student_id, created_at')
+            .order('id', { ascending: true })
+        ),
+        fetchAllRows(() =>
+          supabase
+            .from('profile_vibes')
+            .select('id, target_student_id, vibe_key')
+            .order('id', { ascending: true })
+        ),
       ]);
 
       if (!likesRes.error && Array.isArray(likesRes.data)) {
@@ -717,7 +735,7 @@ export default function App() {
     } catch (err) {
       console.error('Could not load profile engagement:', err);
     }
-  }, []);
+  }, [fetchAllRows]);
 
   useEffect(() => {
     loadEngagement();
@@ -730,16 +748,22 @@ export default function App() {
         ? 'id, target_student_id, author_student_id, nickname, created_at'
         : 'id, target_student_id, nickname, created_at';
 
-      let { data, error } = await supabase
-        .from('nicknames')
-        .select(`${baseCols}, reason`)
-        .order('created_at', { ascending: true });
+      let { data, error } = await fetchAllRows(() =>
+        supabase
+          .from('nicknames')
+          .select(`${baseCols}, reason`)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+      );
 
       if (error && /reason/i.test(error.message || '')) {
-        const fallbackRes = await supabase
-          .from('nicknames')
-          .select(baseCols)
-          .order('created_at', { ascending: true });
+        const fallbackRes = await fetchAllRows(() =>
+          supabase
+            .from('nicknames')
+            .select(baseCols)
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true })
+        );
         data = fallbackRes.data;
         error = fallbackRes.error;
       }
@@ -750,7 +774,7 @@ export default function App() {
     } catch (err) {
       console.error('Could not load nicknames:', err);
     }
-  }, [isAdmin]);
+  }, [isAdmin, fetchAllRows]);
 
   useEffect(() => {
     loadNicknames();
@@ -759,10 +783,13 @@ export default function App() {
   // Fetch public Classmate Notes & Teacher Tarifs from Supabase
   const loadProfileNotes = useCallback(async () => {
     try {
-      const { data, error } = await supabase
-        .from('profile_notes')
-        .select('id, target_student_id, author_student_id, note_text, created_at')
-        .order('created_at', { ascending: false });
+      const { data, error } = await fetchAllRows(() =>
+        supabase
+          .from('profile_notes')
+          .select('id, target_student_id, author_student_id, note_text, created_at')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+      );
 
       if (!error && Array.isArray(data)) {
         setProfileNotesData(data);
@@ -770,7 +797,7 @@ export default function App() {
     } catch (err) {
       console.error('Could not load profile notes:', err);
     }
-  }, []);
+  }, [fetchAllRows]);
 
   useEffect(() => {
     loadProfileNotes();
