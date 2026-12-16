@@ -2923,63 +2923,43 @@ export default function App() {
           <section id="creative" className="sec">
             <div className="wrap">
               <h2>Creative work</h2>
-              <p className="sub">Poems, stories and sketches from the margins of our notebooks.</p>
-              <div className="works">
-                {creativeList.slice(0, 2).map((w, idx) => (
+              <p className="sub">Poems, stories and sketches from the margins of our notebooks. Swipe, then tap any piece to open it.</p>
+              <div className="row creative-row">
+                {creativeList.slice(0, 8).map((w, idx) => (
                   <a
-                    className="paper work"
+                    className="creative-card"
                     key={w.id || `${w.title}-${idx}`}
                     href="#creative"
                     onClick={openCreative(w)}
                   >
-                    <span className="tab">{w.category || 'Creative'}</span>
-                    {w.image_url ? (
-                      <div className={`ph art has-img ${w.color_class || 'c5'}`}>
-                        <img src={sized(w.image_url, 800)} alt={w.title || ''} loading="lazy" onError={hide} />
+                    <div className={`ph creative-thumb ${w.color_class || 'c5'}`}>
+                      {w.image_url && (
+                        <img src={sized(w.image_url, 600)} alt={w.title || ''} loading="lazy" onError={hide} />
+                      )}
+                      <span className="tab creative-tab">{w.category || 'Creative'}</span>
+                    </div>
+                    <div className="creative-body">
+                      <h3>{w.title}</h3>
+                      {w.excerpt && <p>{w.excerpt}</p>}
+                      <div className="creative-foot">
+                        {w.author ? (
+                          <AuthorBadge
+                            author={w.author}
+                            compact
+                            onOpenProfile={(st) => openProfile(st, 'creative')}
+                          />
+                        ) : (
+                          <span className="hand creative-by">by {w.authorName || 'JNV Student'}</span>
+                        )}
                       </div>
-                    ) : (
-                      w.color_class && <div className={`ph art ${w.color_class}`} />
-                    )}
-                    <h3>{w.title}</h3>
-                    <p>{w.excerpt}</p>
-                    {w.author ? (
-                      <AuthorBadge
-                        author={w.author}
-                        onOpenProfile={(st) => openProfile(st, 'creative')}
-                      />
-                    ) : (
-                      <p className="hand">by {w.authorName || 'JNV Student'}</p>
-                    )}
+                    </div>
                   </a>
                 ))}
-
-                <div className="more" style={{ marginTop: 0 }}>
-                  <a className="btn" href="#all-creative">
-                    View all creative work ({creativeList.length})
-                  </a>
-                </div>
-
-                {!currentUser?.isTeacher && (
-                  <div className="submit">
-                    <b>Wrote, drew or made something?</b>
-                    <span>Publish it directly under your student profile in The Chronicle.</span>
-                    <a
-                      className="btn solid small"
-                      href={currentUser ? '#vault/submit' : '#login'}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        if (currentUser) {
-                          window.location.hash = 'vault/submit';
-                        } else {
-                          say('Log in first so your work links to your profile 🔒');
-                          window.location.hash = 'login';
-                        }
-                      }}
-                    >
-                      {currentUser ? 'Publish Your Piece ✨' : 'Login & Send Your Piece'}
-                    </a>
-                  </div>
-                )}
+              </div>
+              <div className="more">
+                <a className="btn" href="#all-creative">
+                  View all creative work ({creativeList.length})
+                </a>
               </div>
             </div>
           </section>
