@@ -76,6 +76,7 @@ export default function InboxPage({
 }) {
   const [tab, setTab] = useState('all');
   const [showSent, setShowSent] = useState(false);
+  const [showAllBirthdays, setShowAllBirthdays] = useState(false);
   const [replyTargetId, setReplyTargetId] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
@@ -150,6 +151,14 @@ export default function InboxPage({
 
     return list.sort((a, b) => a.daysUntil - b.daysUntil);
   }, [likes, myId, personById]);
+
+  const upcomingBirthdayAlerts = useMemo(
+    () => birthdayAlerts.filter((b) => b.daysUntil <= 30),
+    [birthdayAlerts]
+  );
+
+  const visibleBirthdays = showAllBirthdays ? birthdayAlerts : upcomingBirthdayAlerts;
+  const hiddenBirthdaysCount = birthdayAlerts.length - upcomingBirthdayAlerts.length;
 
   // 3. Activity notifications (likes, notes, anonymous nicknames/titles, vibes)
   const activityNotifs = useMemo(() => {
@@ -406,7 +415,7 @@ export default function InboxPage({
             onClick={() => setTab('birthdays')}
           >
             <span>🎂 Birthdays</span>
-            <b>{birthdayAlerts.length}</b>
+            <b>{upcomingBirthdayAlerts.length}</b>
           </button>
           <button
             type="button"
@@ -648,7 +657,22 @@ export default function InboxPage({
       {(tab === 'all' || tab === 'birthdays') && (
         <section className="inb-sec">
           <div className="inb-sec-head">
-            <h3>🎂 Upcoming Birthdays (Liked Profiles)</h3>
+            <h3>
+              {showAllBirthdays
+                ? '🎂 All Birthdays (Liked Profiles)'
+                : '🎂 Upcoming Birthdays (Next 30 Days)'}
+            </h3>
+            {hiddenBirthdaysCount > 0 && (
+              <button
+                type="button"
+                className="inb-link-btn"
+                onClick={() => setShowAllBirthdays((v) => !v)}
+              >
+                {showAllBirthdays
+                  ? 'Show next 30 days only'
+                  : `View all (${birthdayAlerts.length})`}
+              </button>
+            )}
           </div>
 
           {birthdayAlerts.length === 0 ? (
@@ -656,9 +680,20 @@ export default function InboxPage({
               No birthdays found among the profiles you’ve liked yet. Like your friends’ profiles and
               remind them to add their birthday in <strong>Write &amp; Edit</strong>!
             </div>
+          ) : visibleBirthdays.length === 0 ? (
+            <div className="inb-empty-card">
+              No birthdays from liked profiles within the next 30 days.{' '}
+              <button
+                type="button"
+                className="inb-link-btn"
+                onClick={() => setShowAllBirthdays(true)}
+              >
+                View all ({birthdayAlerts.length})
+              </button>
+            </div>
           ) : (
             <div className="inb-list">
-              {birthdayAlerts.map((b) => {
+              {visibleBirthdays.map((b) => {
                 const unread = b.daysUntil <= 30 && !seenSet.has(b.notifId);
                 const isReplying = replyTargetId === b.notifId;
                 const badgeText =
