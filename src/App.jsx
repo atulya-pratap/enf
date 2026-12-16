@@ -402,6 +402,35 @@ function AuthorBadge({ author, onOpenProfile, compact = false }) {
   );
 }
 
+/** Compact creative-work card reused in the home horizontal strip and #all-creative grid. */
+function CreativeCard({ work, href, returnTo, onOpen, onOpenProfile }) {
+  return (
+    <a className="creative-card" href={href} onClick={onOpen(work)}>
+      <div className={`ph creative-thumb ${work.color_class || 'c5'}`}>
+        {work.image_url && (
+          <img src={sized(work.image_url, 600)} alt={work.title || ''} loading="lazy" onError={hide} />
+        )}
+        <span className="tab creative-tab">{work.category || 'Creative'}</span>
+      </div>
+      <div className="creative-body">
+        <h3>{work.title}</h3>
+        {work.excerpt && <p>{work.excerpt}</p>}
+        <div className="creative-foot">
+          {work.author ? (
+            <AuthorBadge
+              author={work.author}
+              compact
+              onOpenProfile={(st) => onOpenProfile(st, returnTo)}
+            />
+          ) : (
+            <span className="hand creative-by">by {work.authorName || 'JNV Student'}</span>
+          )}
+        </div>
+      </div>
+    </a>
+  );
+}
+
 const Skeletons = ({ n }) =>
   Array.from({ length: n }, (_, i) => (
     <div className="id sk" key={i} aria-hidden="true">
@@ -2626,36 +2655,21 @@ export default function App() {
           {filteredCreative.length === 0 ? (
             <p className="sub">No creative works matched "{query}".</p>
           ) : (
-            <div className="works">
-              {filteredCreative.map((w, idx) => (
-                <a
-                  className="paper work"
-                  key={w.id || `${w.title}-${idx}`}
-                  href="#all-creative"
-                  onClick={openCreative(w)}
-                >
-                  <span className="tab">{w.category || 'Creative'}</span>
-                  {w.image_url ? (
-                    <div className={`ph art has-img ${w.color_class || 'c5'}`}>
-                      <img src={sized(w.image_url, 800)} alt={w.title || ''} loading="lazy" onError={hide} />
-                    </div>
-                  ) : (
-                    w.color_class && <div className={`ph art ${w.color_class}`} />
-                  )}
-                  <h3>{w.title}</h3>
-                  <p>{w.excerpt}</p>
-                  {w.author ? (
-                    <AuthorBadge
-                      author={w.author}
-                      onOpenProfile={(st) => openProfile(st, 'all-creative')}
-                    />
-                  ) : (
-                    <p className="hand">by {w.authorName || 'JNV Student'}</p>
-                  )}
-                </a>
-              ))}
+            <>
+              <div className="people creative-grid">
+                {filteredCreative.map((w, idx) => (
+                  <CreativeCard
+                    key={w.id || `${w.title}-${idx}`}
+                    work={w}
+                    href="#all-creative"
+                    returnTo="all-creative"
+                    onOpen={openCreative}
+                    onOpenProfile={openProfile}
+                  />
+                ))}
+              </div>
 
-              <div className="submit">
+              <div className="submit" style={{ marginTop: 32 }}>
                 <b>Wrote, drew or made something?</b>
                 <span>Publish it directly under your student profile in The Chronicle.</span>
                 <a
@@ -2674,7 +2688,7 @@ export default function App() {
                   {currentUser ? 'Publish Your Piece ✨' : 'Login & Send Your Piece'}
                 </a>
               </div>
-            </div>
+            </>
           )}
         </main>
       ) : (
@@ -2926,34 +2940,14 @@ export default function App() {
               <p className="sub">Poems, stories and sketches from the margins of our notebooks. Swipe, then tap any piece to open it.</p>
               <div className="row creative-row">
                 {creativeList.slice(0, 8).map((w, idx) => (
-                  <a
-                    className="creative-card"
+                  <CreativeCard
                     key={w.id || `${w.title}-${idx}`}
+                    work={w}
                     href="#creative"
-                    onClick={openCreative(w)}
-                  >
-                    <div className={`ph creative-thumb ${w.color_class || 'c5'}`}>
-                      {w.image_url && (
-                        <img src={sized(w.image_url, 600)} alt={w.title || ''} loading="lazy" onError={hide} />
-                      )}
-                      <span className="tab creative-tab">{w.category || 'Creative'}</span>
-                    </div>
-                    <div className="creative-body">
-                      <h3>{w.title}</h3>
-                      {w.excerpt && <p>{w.excerpt}</p>}
-                      <div className="creative-foot">
-                        {w.author ? (
-                          <AuthorBadge
-                            author={w.author}
-                            compact
-                            onOpenProfile={(st) => openProfile(st, 'creative')}
-                          />
-                        ) : (
-                          <span className="hand creative-by">by {w.authorName || 'JNV Student'}</span>
-                        )}
-                      </div>
-                    </div>
-                  </a>
+                    returnTo="creative"
+                    onOpen={openCreative}
+                    onOpenProfile={openProfile}
+                  />
                 ))}
               </div>
               <div className="more">

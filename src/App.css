@@ -208,18 +208,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 .snap-author .author-pill{margin-top:0;background:rgba(255,255,255,.92);color:#141A3C}
 
 /* ---------- Creative work ---------- */
-.row .creative-card{flex:0 0 62%;max-width:220px;align-self:stretch;scroll-snap-align:start;display:flex;flex-direction:column;overflow:hidden;border-radius:14px;background:var(--card);border:1.5px solid var(--line);color:var(--ink);text-decoration:none;box-shadow:0 6px 18px -12px rgba(0,0,0,.45);transition:transform .15s ease,border-color .15s ease}
-.row .creative-card:hover{transform:translateY(-2px);border-color:var(--blue)}
-.row .creative-card:active{transform:scale(.98)}
+.creative-card{display:flex;flex-direction:column;height:100%;overflow:hidden;border-radius:14px;background:var(--card);border:1.5px solid var(--line);color:var(--ink);text-decoration:none;box-shadow:0 6px 18px -12px rgba(0,0,0,.45);transition:transform .15s ease,border-color .15s ease}
+.creative-card:hover{transform:translateY(-2px);border-color:var(--blue)}
+.creative-card:active{transform:scale(.98)}
+.row .creative-card{flex:0 0 62%;max-width:220px;height:auto;align-self:stretch;scroll-snap-align:start}
 .creative-thumb{position:relative;aspect-ratio:4/3;flex-shrink:0;border-bottom:1px solid var(--line)}
 .creative-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .creative-tab{position:absolute;top:8px;left:8px;z-index:2;padding:4px 8px 3px;font-size:.68rem;border-radius:4px;transform:rotate(-1.5deg);box-shadow:2px 2px 0 rgba(20,26,60,.25)}
 .creative-body{display:flex;flex-direction:column;flex:1;gap:5px;padding:11px 12px 12px}
 .creative-body h3{margin:0;font:800 .98rem/1.2 var(--sans);letter-spacing:-.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .creative-body p{margin:0;color:var(--muted);font-size:.78rem;line-height:1.38;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.creative-foot{margin-top:auto;padding-top:4px}
+.creative-foot{margin-top:auto;padding-top:4px;min-width:0}
 .creative-foot .author-pill.compact{margin-top:0;max-width:100%}
-.creative-foot .author-meta b{max-width:115px}
+.creative-foot .author-meta{min-width:0;overflow:hidden}
+.creative-foot .author-meta b{max-width:100%}
 .creative-by{display:block;margin:0;font-size:1rem;line-height:1.2}
 .works{display:grid;gap:44px}
 .work{display:block;color:inherit;text-decoration:none}
