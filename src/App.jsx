@@ -447,26 +447,111 @@ function CreativeCard({ work, href, returnTo, onOpen, onOpenProfile }) {
   );
 }
 
-/** Polaroid photo card shared between Home #photos preview and #all-photos folder gallery. */
-function PhotoPolaroid({ photo, href, returnTo, onOpen, onOpenProfile }) {
+/** Stacked Album Folder grid reused in Home #photos and #all-photos. */
+function AlbumGrid({ folders, activeKey = null, variant = 'home' }) {
+  return (
+    <div
+      className={`album-grid ${variant === 'gallery' ? 'is-gallery' : 'is-home'}`}
+      role="navigation"
+      aria-label="Photo albums"
+    >
+      {folders.map((folder) => {
+        const isSelected = activeKey === folder.key;
+        const hasCover = Boolean(folder.coverPhoto?.image_url);
+        return (
+          <a
+            key={folder.key}
+            href={isSelected ? '#all-photos' : `#all-photos/${folder.key}`}
+            className={`album-card ${hasCover ? 'has-stack' : 'is-empty'} ${isSelected ? 'on' : ''}`}
+            aria-current={isSelected ? 'page' : undefined}
+          >
+            <div className={`album-frame ${folder.color}`}>
+              {hasCover ? (
+                <img
+                  src={sized(folder.coverPhoto.image_url, 600)}
+                  alt={folder.label}
+                  loading="lazy"
+                  onError={hide}
+                />
+              ) : (
+                <div className="album-empty-art" aria-hidden="true">
+                  <span>{folder.icon}</span>
+                </div>
+              )}
+              <div className="album-scrim" />
+              <div className="album-top">
+                <span className="album-ico">{folder.icon}</span>
+                <span className="album-count">{folder.count}</span>
+              </div>
+              <div className="album-bottom">
+                <strong>{folder.label}</strong>
+                <small>
+                  {folder.count === 0 ? 'Add photos' : folder.count === 1 ? '1 frame' : `${folder.count} frames`}
+                </small>
+              </div>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Editorial photo frame shared between Home Bento Mosaic and #all-photos natural-aspect Masonry. */
+function PhotoTile({ photo, href, variant = 'masonry', index = 0, list, onOpen }) {
   const folderKey = getPhotoFolderKey(photo.category);
   const folderInfo = PHOTO_FOLDERS.find((f) => f.key === folderKey);
-  const caption = photo.excerpt || photo.title || `${folderInfo?.label || 'Campus'} moment`;
+  const customCaption = (photo.excerpt || photo.title || '').trim();
+  const hasImg = Boolean(photo.image_url);
+  const firstName = photo.author?.name ? photo.author.name.split(' ')[0] : '';
+
   return (
-    <a className="snap" href={href} onClick={onOpen(photo)}>
-      <div className={`ph ${photo.color_class || 'c6'}`}>
-        {photo.image_url && (
-          <img src={sized(photo.image_url, 600)} alt={caption} loading="lazy" onError={hide} />
-        )}
-      </div>
-      <span>{caption}</span>
-      {photo.author && (
-        <div className="snap-author">
-          <AuthorBadge
-            author={photo.author}
-            compact
-            onOpenProfile={(st) => onOpenProfile(st, returnTo)}
+    <a
+      className={`gal-tile ${variant === 'bento' ? 'is-bento' : 'is-masonry'} ${
+        variant === 'bento' && index === 0 ? 'is-lead' : ''
+      } ${hasImg ? 'has-img' : 'no-img'}`}
+      href={href}
+      onClick={onOpen(photo, list)}
+    >
+      {hasImg ? (
+        <div className={`ph gal-media ${photo.color_class || 'c6'}`}>
+          <img
+            src={sized(photo.image_url, variant === 'bento' && index === 0 ? 1000 : 700)}
+            alt={customCaption || `${folderInfo?.label || 'Campus'} photo`}
+            loading="lazy"
+            onError={hide}
           />
+          <div className="gal-overlay">
+            <div className="gal-overlay-top">
+              <span className="gal-folder-tag">
+                {folderInfo?.icon} {folderInfo?.label || 'Campus'}
+              </span>
+              <span className="gal-expand" aria-hidden="true">⤢</span>
+            </div>
+            {(customCaption || firstName) && (
+              <div className={`gal-overlay-foot ${customCaption ? 'has-caption' : ''}`}>
+                {customCaption ? <p className="gal-caption">{customCaption}</p> : <span />}
+                {firstName && (
+                  <span className="gal-author-chip">
+                    {getPhotoUrl(photo.author) ? (
+                      <img src={getPhotoUrl(photo.author)} alt="" />
+                    ) : (
+                      <b>{firstName.charAt(0)}</b>
+                    )}
+                    <span>{firstName}</span>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className={`ph gal-quote-card ${photo.color_class || 'c4'}`}>
+          <span className="gal-folder-tag">
+            {folderInfo?.icon} {folderInfo?.label || 'Campus'}
+          </span>
+          <p className="hand gal-quote-text">{customCaption || 'campus moment'}</p>
+          {firstName && <small className="gal-quote-by">by {firstName}</small>}
         </div>
       )}
     </a>
@@ -2013,7 +2098,7 @@ export default function App() {
     setReaderItem({ type: 'story', ...story });
   };
 
-  const openPhoto = (photo) => (e) => {
+  const openPhoto = (photo, galleryList = null) => (e) => {
     e.preventDefault();
     if (!currentUser) {
       trackActivity('locked_content_attempt', {
@@ -2027,8 +2112,43 @@ export default function App() {
       targetStudentId: photo.student_id || null,
       meta: { item_id: photo.id, caption: photo.excerpt || photo.title },
     });
-    setReaderItem({ type: 'photo', ...photo });
+    const list = Array.isArray(galleryList) && galleryList.length ? galleryList : [photo];
+    const index = Math.max(0, list.findIndex((item) => item === photo || (item.id != null && item.id === photo.id)));
+    setReaderItem({ type: 'photo', ...photo, _galleryList: list, _galleryIndex: index });
   };
+
+  const stepReaderPhoto = useCallback(
+    (dir) => {
+      setReaderItem((prev) => {
+        if (!prev || prev.type !== 'photo' || !Array.isArray(prev._galleryList) || prev._galleryList.length < 2) {
+          return prev;
+        }
+        const len = prev._galleryList.length;
+        const nextIdx = (prev._galleryIndex + dir + len) % len;
+        const nextPhoto = prev._galleryList[nextIdx];
+        return {
+          type: 'photo',
+          ...nextPhoto,
+          _galleryList: prev._galleryList,
+          _galleryIndex: nextIdx,
+        };
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!readerItem) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setReaderItem(null);
+      if (readerItem.type === 'photo') {
+        if (e.key === 'ArrowRight') stepReaderPhoto(1);
+        if (e.key === 'ArrowLeft') stepReaderPhoto(-1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [readerItem, stepReaderPhoto]);
 
   const openCreative = (w) => (e) => {
     e.preventDefault();
@@ -2693,91 +2813,76 @@ export default function App() {
           </div>
         </main>
       ) : page === 'all-photos' ? (
-        <main className="wrap page">
-          <div className="pf-top-nav">
+        <main className="wrap page gal-page">
+          <div className="gal-head-bar">
             <a href="#photos" className="btn small">← Back to magazine</a>
+            <span className="gal-kicker">
+              {activeFolderObj
+                ? `${activeFolderObj.icon} ${activeFolderObj.label} · ${activeFolderObj.count} ${activeFolderObj.count === 1 ? 'frame' : 'frames'}`
+                : `${photosList.length} frames · 4 folders`}
+            </span>
+          </div>
+
+          <div className="gal-hero-copy">
+            <h2>{activeFolderObj ? activeFolderObj.label : 'Batch Photo Gallery'}</h2>
+            <p className="sub">
+              {activeFolderObj
+                ? activeFolderObj.desc
+                : 'Choose an album below or explore every candid frame captured across JNV Varanasi.'}
+            </p>
+          </div>
+
+          <AlbumGrid folders={photoFolderMeta} activeKey={activePhotoFolder} variant="gallery" />
+
+          <div className="gal-toolbar">
             {activeFolderObj && (
-              <a href="#all-photos" className="btn small">All folders ({photosList.length})</a>
+              <a href="#all-photos" className="gal-reset-pill">
+                All ({photosList.length})
+              </a>
+            )}
+            <label className="gal-search-wrap">
+              <span aria-hidden="true">🔍</span>
+              <input
+                type="search"
+                className="gal-search-input"
+                placeholder={
+                  activeFolderObj
+                    ? `Search ${activeFolderObj.label}…`
+                    : 'Search captions, folders or photographers…'
+                }
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search photos"
+              />
+            </label>
+            {!currentUser?.isTeacher && (
+              <a
+                className="btn solid small gal-upload-btn"
+                href={
+                  currentUser
+                    ? `#vault/submit/photo/${activeFolderObj ? activeFolderObj.key : 'campus'}`
+                    : '#login'
+                }
+              >
+                {currentUser ? '+ Add Photo' : 'Login 🔒'}
+              </a>
             )}
           </div>
-          <p className="note">
-            {activeFolderObj
-              ? `${activeFolderObj.icon} ${activeFolderObj.label} folder · ${activeFolderObj.count} ${activeFolderObj.count === 1 ? 'frame' : 'frames'}`
-              : `${photosList.length} batch frames across 4 folders`}
-          </p>
-          <h2>{activeFolderObj ? `${activeFolderObj.icon} ${activeFolderObj.label}` : 'Photos'}</h2>
-          <p className="sub">
-            {activeFolderObj
-              ? activeFolderObj.desc
-              : 'Browse batch frames sorted into Campus, Memories, Memes & Others.'}
-          </p>
-
-          <div className="pf-grid" role="navigation" aria-label="Photo folders">
-            {photoFolderMeta.map((folder) => {
-              const isSelected = activePhotoFolder === folder.key;
-              return (
-                <a
-                  key={folder.key}
-                  href={isSelected ? '#all-photos' : `#all-photos/${folder.key}`}
-                  className={`pf-card ${isSelected ? 'on' : ''}`}
-                >
-                  <span className="pf-ear" aria-hidden="true" />
-                  <div className={`ph pf-cover ${folder.color}`}>
-                    {folder.coverPhoto?.image_url ? (
-                      <img
-                        src={sized(folder.coverPhoto.image_url, 500)}
-                        alt={folder.label}
-                        loading="lazy"
-                        onError={hide}
-                      />
-                    ) : (
-                      <span className="pf-empty-ico" aria-hidden="true">{folder.icon}</span>
-                    )}
-                    <span className="pf-count">{folder.count}</span>
-                  </div>
-                  <div className="pf-meta">
-                    <strong>{folder.icon} {folder.label}</strong>
-                    <small>{folder.count === 1 ? '1 photo' : `${folder.count} photos`}</small>
-                  </div>
-                </a>
-              );
-            })}
-          </div>
-
-          <div className="pf-filter-strip">
-            <a href="#all-photos" className={`hpill ${activePhotoFolder === 'all' ? 'on' : ''}`}>
-              All ({photosList.length})
-            </a>
-            {photoFolderMeta.map((folder) => (
-              <a
-                key={folder.key}
-                href={`#all-photos/${folder.key}`}
-                className={`hpill ${activePhotoFolder === folder.key ? 'on' : ''}`}
-              >
-                {folder.icon} {folder.label} ({folder.count})
-              </a>
-            ))}
-          </div>
-
-          <input
-            type="search"
-            className="search-bar"
-            placeholder={
-              activeFolderObj
-                ? `Search in ${activeFolderObj.label} by caption or photographer…`
-                : 'Search photos by caption, folder, or photographer…'
-            }
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search photos"
-          />
 
           {filteredPhotos.length === 0 ? (
-            <div className="pf-empty-box">
-              <p className="sub" style={{ marginBottom: 14 }}>
+            <div className="gal-empty-state">
+              <span className="gal-empty-ico" aria-hidden="true">
+                {activeFolderObj ? activeFolderObj.icon : '📷'}
+              </span>
+              <strong>
                 {query.trim()
-                  ? `No photos matched "${query}"${activeFolderObj ? ` in ${activeFolderObj.label}` : ''}.`
-                  : `No photos in ${activeFolderObj ? activeFolderObj.label : 'this folder'} yet. Be the first from the batch to drop one!`}
+                  ? `No matches for "${query}"`
+                  : `${activeFolderObj ? activeFolderObj.label : 'This album'} is waiting for its first frame`}
+              </strong>
+              <p>
+                {query.trim()
+                  ? 'Try clearing your search or switch to another album above.'
+                  : 'Upload your favourite snapshot and it will live here with your profile credit.'}
               </p>
               <a
                 className="btn solid small"
@@ -2788,39 +2893,25 @@ export default function App() {
                 }
               >
                 {currentUser
-                  ? `+ Add Photo to ${activeFolderObj ? activeFolderObj.label : 'Gallery'}`
-                  : 'Login to Add Photos 🔒'}
+                  ? `+ Drop a photo in ${activeFolderObj ? activeFolderObj.label : 'Gallery'}`
+                  : 'Login to Upload 🔒'}
               </a>
             </div>
           ) : (
-            <div className="snaps">
+            <div className={`gal-masonry ${filteredPhotos.length <= 2 ? 'is-few' : ''}`}>
               {filteredPhotos.map((p, idx) => (
-                <PhotoPolaroid
+                <PhotoTile
                   key={p.id || `photo-${idx}`}
                   photo={p}
                   href={activeFolderObj ? `#all-photos/${activeFolderObj.key}` : '#all-photos'}
-                  returnTo={activeFolderObj ? `all-photos/${activeFolderObj.key}` : 'all-photos'}
+                  variant="masonry"
+                  index={idx}
+                  list={filteredPhotos}
                   onOpen={openPhoto}
-                  onOpenProfile={openProfile}
                 />
               ))}
             </div>
           )}
-
-          <div className="more">
-            <a
-              className="btn solid"
-              href={
-                currentUser
-                  ? `#vault/submit/photo/${activeFolderObj ? activeFolderObj.key : 'campus'}`
-                  : '#login'
-              }
-            >
-              {currentUser
-                ? `+ Share a ${activeFolderObj ? activeFolderObj.label : ''} Photo`
-                : 'Login to Share Photos 🔒'}
-            </a>
-          </div>
         </main>
       ) : page === 'all-creative' ? (
         <main className="wrap page">
@@ -3079,25 +3170,22 @@ export default function App() {
           <section id="photos" className="sec">
             <div className="wrap">
               <h2>Photos</h2>
-              <p className="sub">Campus corners, memories, memes, and moments sorted into 4 batch folders.</p>
-              <div className="pf-home-strip" aria-label="Photo folders">
-                {photoFolderMeta.map((folder) => (
-                  <a key={folder.key} href={`#all-photos/${folder.key}`} className="pf-mini-chip">
-                    <span className="pf-mini-ico">{folder.icon}</span>
-                    <span className="pf-mini-name">{folder.label}</span>
-                    <b>{folder.count}</b>
-                  </a>
-                ))}
+              <p className="sub">Four curated albums — Campus, Memories, Memes &amp; Others — captured across our batch.</p>
+              <AlbumGrid folders={photoFolderMeta} variant="home" />
+              <div className="gal-bento-label">
+                <span>Latest Frames</span>
+                <a href="#all-photos">Explore gallery ↗</a>
               </div>
-              <div className="snaps">
+              <div className="gal-bento">
                 {homePhotosPreview.map((p, idx) => (
-                  <PhotoPolaroid
+                  <PhotoTile
                     key={p.id || `home-photo-${idx}`}
                     photo={p}
                     href="#photos"
-                    returnTo="photos"
+                    variant="bento"
+                    index={idx}
+                    list={homePhotosPreview}
                     onOpen={openPhoto}
-                    onOpenProfile={openProfile}
                   />
                 ))}
               </div>
@@ -3185,25 +3273,80 @@ export default function App() {
       {readerItem && (
         <>
           <div className="scrim" onClick={() => setReaderItem(null)} />
-          <div className="reader-modal" role="dialog" aria-modal="true" aria-label={readerItem.title || readerItem.excerpt}>
+          <div
+            className={`reader-modal ${readerItem.type === 'photo' ? 'is-photo-lightbox' : ''}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label={readerItem.title || readerItem.excerpt || 'Gallery preview'}
+          >
             <button type="button" className="x" onClick={() => setReaderItem(null)} aria-label="Close">×</button>
             {readerItem.image_url && (
               <div className={`ph reader-img ${readerItem.color_class || 'c1'}`}>
-                <img src={sized(readerItem.image_url, 1200)} alt="" />
+                <img src={sized(readerItem.image_url, 1400)} alt="" />
+                {readerItem.type === 'photo' &&
+                  Array.isArray(readerItem._galleryList) &&
+                  readerItem._galleryList.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="lb-nav prev"
+                        onClick={() => stepReaderPhoto(-1)}
+                        aria-label="Previous photo"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        className="lb-nav next"
+                        onClick={() => stepReaderPhoto(1)}
+                        aria-label="Next photo"
+                      >
+                        ›
+                      </button>
+                      <span className="lb-counter">
+                        {readerItem._galleryIndex + 1} / {readerItem._galleryList.length}
+                      </span>
+                    </>
+                  )}
               </div>
             )}
             <div className="reader-body">
-              {readerItem.category && <span className="chip">{readerItem.category}</span>}
-              {readerItem.title && <h3>{readerItem.title}</h3>}
-              {readerItem.author ? (
-                <AuthorBadge
-                  author={readerItem.author}
-                  onOpenProfile={(st) => openProfile(st, 'top')}
-                />
+              {readerItem.type === 'photo' ? (
+                <div className="lb-meta-head">
+                  {(() => {
+                    const fKey = getPhotoFolderKey(readerItem.category);
+                    const fObj = PHOTO_FOLDERS.find((f) => f.key === fKey);
+                    return (
+                      <span className="chip">
+                        {fObj?.icon} {fObj?.label || readerItem.category || 'Campus'}
+                      </span>
+                    );
+                  })()}
+                  {readerItem.author && (
+                    <AuthorBadge
+                      author={readerItem.author}
+                      compact
+                      onOpenProfile={(st) => openProfile(st, 'top')}
+                    />
+                  )}
+                </div>
               ) : (
-                readerItem.authorName && <p className="by">{readerItem.authorName}</p>
+                <>
+                  {readerItem.category && <span className="chip">{readerItem.category}</span>}
+                  {readerItem.title && <h3>{readerItem.title}</h3>}
+                  {readerItem.author ? (
+                    <AuthorBadge
+                      author={readerItem.author}
+                      onOpenProfile={(st) => openProfile(st, 'top')}
+                    />
+                  ) : (
+                    readerItem.authorName && <p className="by">{readerItem.authorName}</p>
+                  )}
+                </>
               )}
-              <p className="reader-text">{readerItem.content || readerItem.excerpt}</p>
+              {(readerItem.content || readerItem.excerpt) && (
+                <p className="reader-text">{readerItem.content || readerItem.excerpt}</p>
+              )}
             </div>
           </div>
         </>
