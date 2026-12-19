@@ -169,6 +169,38 @@ const getPhotoFolderKey = (category) => {
   return 'others';
 };
 
+const isPhotoVisibleToUser = (photo, user) => {
+  const folderKey = getPhotoFolderKey(photo?.category);
+  const isStudent = Boolean(user) && !user.isTeacher;
+  const gender = String(user?.gender || '').trim().toLowerCase();
+
+  // Memes are strictly visible to logged-in students only (not teachers, not guests; both boys & girls)
+  if (folderKey === 'memes') {
+    return isStudent;
+  }
+
+  // Campus is visible to all
+  if (folderKey === 'campus') {
+    return true;
+  }
+
+  // Memories & Others honor audience setting: all (default) | boys | girls
+  const vis = String(photo?.visibility || 'all').trim().toLowerCase();
+  if (vis === 'all') return true;
+  if (vis === 'boys') return isStudent && gender === 'male';
+  if (vis === 'girls') return isStudent && gender === 'female';
+  if (vis === 'students') return isStudent;
+  return true;
+};
+
+const getPhotoAudienceLabel = (vis) => {
+  const v = String(vis || 'all').trim().toLowerCase();
+  if (v === 'boys') return '👦 Boys only';
+  if (v === 'girls') return '👧 Girls only';
+  if (v === 'students') return '🎓 Students only';
+  return null;
+};
+
 function DockIcon({ name }) {
   const common = {
     width: 17,
@@ -457,7 +489,8 @@ function AlbumGrid({ folders, activeKey = null, variant = 'home' }) {
     >
       {folders.map((folder) => {
         const isSelected = activeKey === folder.key;
-        const hasCover = Boolean(folder.coverPhoto?.image_url);
+        const isLocked = Boolean(folder.locked);
+        const hasCover = !isLocked && Boolean(folder.coverPhoto?.image_url);
         return (
           <a
             key={folder.key}
@@ -475,18 +508,24 @@ function AlbumGrid({ folders, activeKey = null, variant = 'home' }) {
                 />
               ) : (
                 <div className="album-empty-art" aria-hidden="true">
-                  <span>{folder.icon}</span>
+                  <span>{isLocked ? '🔒' : folder.icon}</span>
                 </div>
               )}
               <div className="album-scrim" />
               <div className="album-top">
                 <span className="album-ico">{folder.icon}</span>
-                <span className="album-count">{folder.count}</span>
+                <span className="album-count">{isLocked ? '🔒' : folder.count}</span>
               </div>
               <div className="album-bottom">
                 <strong>{folder.label}</strong>
                 <small>
-                  {folder.count === 0 ? 'Add photos' : folder.count === 1 ? '1 frame' : `${folder.count} frames`}
+                  {isLocked
+                    ? 'Students only'
+                    : folder.count === 0
+                      ? 'Add photos'
+                      : folder.count === 1
+                        ? '1 frame'
+                        : `${folder.count} frames`}
                 </small>
               </div>
             </div>
@@ -503,7 +542,13 @@ function PhotoTile({ photo, href, variant = 'masonry', index = 0, list, onOpen }
   const folderInfo = PHOTO_FOLDERS.find((f) => f.key === folderKey);
   const customCaption = (photo.excerpt || photo.title || '').trim();
   const hasImg = Boolean(photo.image_url);
-  const firstName = photo.author?.name ? photo.author.name.split(' ')[0] : '';
+  const isAnon = Boolean(photo.is_anonymous);
+  const firstName = isAnon
+    ? 'Anonymous'
+    : photo.author?.name
+      ? photo.author.name.split(' ')[0]
+      : '';
+  const audienceBadge = folderKey !== 'memes' ? getPhotoAudienceLabel(photo.visibility) : null;
 
   return (
     <a
@@ -525,6 +570,7 @@ function PhotoTile({ photo, href, variant = 'masonry', index = 0, list, onOpen }
             <div className="gal-overlay-top">
               <span className="gal-folder-tag">
                 {folderInfo?.icon} {folderInfo?.label || 'Campus'}
+                {audienceBadge ? ` · ${audienceBadge}` : ''}
               </span>
               <span className="gal-expand" aria-hidden="true">⤢</span>
             </div>
@@ -533,7 +579,9 @@ function PhotoTile({ photo, href, variant = 'masonry', index = 0, list, onOpen }
                 {customCaption ? <p className="gal-caption">{customCaption}</p> : <span />}
                 {firstName && (
                   <span className="gal-author-chip">
-                    {getPhotoUrl(photo.author) ? (
+                    {isAnon ? (
+                      <b>🎭</b>
+                    ) : getPhotoUrl(photo.author) ? (
                       <img src={getPhotoUrl(photo.author)} alt="" />
                     ) : (
                       <b>{firstName.charAt(0)}</b>
@@ -551,7 +599,11 @@ function PhotoTile({ photo, href, variant = 'masonry', index = 0, list, onOpen }
             {folderInfo?.icon} {folderInfo?.label || 'Campus'}
           </span>
           <p className="hand gal-quote-text">{customCaption || 'campus moment'}</p>
-          {firstName && <small className="gal-quote-by">by {firstName}</small>}
+          {firstName && (
+            <small className="gal-quote-by">
+              {isAnon ? 'by Anonymous' : `by ${firstName}`}
+            </small>
+          )}
         </div>
       )}
     </a>
@@ -1045,15 +1097,27 @@ export default function App() {
     });
   }, [profileNotesData, peopleData, teachersData]);
 
-  // Resolve each submission's author
+  // Resolve each submission's author (strip author identity when anonymous)
   const resolvedSubmissions = useMemo(() => {
     const byId = new Map(peopleData.map((s) => [String(s.id), stripSecret(s)]));
     return submissionsData.map((sub) => {
+      if (sub.is_anonymous) {
+        return { ...sub, author: null, authorName: 'Anonymous Student' };
+      }
       const joined = Array.isArray(sub.author) ? sub.author[0] : sub.author;
       const author = stripSecret(joined) || byId.get(String(sub.student_id)) || null;
       return { ...sub, author };
     });
   }, [submissionsData, peopleData]);
+
+  // Publicly/audience-filtered submissions safe to display on Profiles & Insights
+  const visibleSubmissions = useMemo(
+    () =>
+      resolvedSubmissions.filter(
+        (s) => !s.is_anonymous && (s.section !== 'photo' || isPhotoVisibleToUser(s, currentUser))
+      ),
+    [resolvedSubmissions, currentUser]
+  );
 
   const storiesList = useMemo(() => {
     const db = resolvedSubmissions.filter((s) => s.section === 'story');
@@ -1064,6 +1128,11 @@ export default function App() {
     const db = resolvedSubmissions.filter((s) => s.section === 'photo');
     return db.length > 0 ? db : siteData.photosFallback;
   }, [resolvedSubmissions]);
+
+  const visiblePhotosList = useMemo(
+    () => photosList.filter((p) => isPhotoVisibleToUser(p, currentUser)),
+    [photosList, currentUser]
+  );
 
   const creativeList = useMemo(() => {
     const db = resolvedSubmissions.filter((s) => s.section === 'creative');
@@ -1118,14 +1187,19 @@ export default function App() {
     );
   }, [storiesList, query]);
 
+  const isLoggedInStudent = Boolean(currentUser) && !currentUser.isTeacher;
+
   const photoFolderMeta = useMemo(
     () =>
       PHOTO_FOLDERS.map((folder) => {
-        const items = photosList.filter((p) => getPhotoFolderKey(p.category) === folder.key);
+        const locked = folder.key === 'memes' && !isLoggedInStudent;
+        const items = locked
+          ? []
+          : visiblePhotosList.filter((p) => getPhotoFolderKey(p.category) === folder.key);
         const coverPhoto = items.find((p) => p.image_url) || null;
-        return { ...folder, items, count: items.length, coverPhoto };
+        return { ...folder, locked, items, count: items.length, coverPhoto };
       }),
-    [photosList]
+    [visiblePhotosList, isLoggedInStudent]
   );
 
   const activeFolderObj = useMemo(
@@ -1134,23 +1208,24 @@ export default function App() {
   );
 
   const homePhotosPreview = useMemo(() => {
-    const withImages = photosList.filter((p) => Boolean(p.image_url));
-    return (withImages.length >= 5 ? withImages : photosList).slice(0, 5);
-  }, [photosList]);
+    const withImages = visiblePhotosList.filter((p) => Boolean(p.image_url));
+    return (withImages.length >= 5 ? withImages : visiblePhotosList).slice(0, 5);
+  }, [visiblePhotosList]);
 
   const filteredPhotos = useMemo(() => {
+    if (activeFolderObj?.locked) return [];
     const base =
       activePhotoFolder === 'all'
-        ? photosList
-        : photosList.filter((p) => getPhotoFolderKey(p.category) === activePhotoFolder);
+        ? visiblePhotosList
+        : visiblePhotosList.filter((p) => getPhotoFolderKey(p.category) === activePhotoFolder);
     const q = query.trim().toLowerCase();
     if (!q) return base;
     return base.filter((p) =>
-      [p.excerpt, p.title, p.category, p.author?.name].some((v) =>
+      [p.excerpt, p.title, p.category, p.is_anonymous ? 'anonymous' : p.author?.name].some((v) =>
         String(v || '').toLowerCase().includes(q)
       )
     );
-  }, [photosList, activePhotoFolder, query]);
+  }, [visiblePhotosList, activePhotoFolder, activeFolderObj, query]);
 
   const filteredCreative = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1578,6 +1653,8 @@ export default function App() {
       content: payload.content || null,
       image_url: payload.image_url || null,
       color_class: payload.color_class || 'c1',
+      visibility: payload.visibility || 'all',
+      is_anonymous: Boolean(payload.is_anonymous),
       approved: true,
     };
 
@@ -2100,16 +2177,20 @@ export default function App() {
 
   const openPhoto = (photo, galleryList = null) => (e) => {
     e.preventDefault();
-    if (!currentUser) {
+    if (!isPhotoVisibleToUser(photo, currentUser)) {
       trackActivity('locked_content_attempt', {
         targetStudentId: photo.student_id || null,
         meta: { type: 'photo', item_id: photo.id, caption: photo.excerpt || photo.title },
       });
-      say('Log in with your batch password to view full gallery photos 🔒');
+      say(
+        currentUser?.isTeacher
+          ? 'This photo folder is restricted to students only 🔒'
+          : 'Log in as a student to view this photo 🔒'
+      );
       return;
     }
     trackActivity('photo_view', {
-      targetStudentId: photo.student_id || null,
+      targetStudentId: photo.is_anonymous ? null : photo.student_id || null,
       meta: { item_id: photo.id, caption: photo.excerpt || photo.title },
     });
     const list = Array.isArray(galleryList) && galleryList.length ? galleryList : [photo];
@@ -2230,7 +2311,7 @@ export default function App() {
         vibeCounts={activeVibeCounts}
         nicknames={resolvedNicknames}
         notes={resolvedProfileNotes}
-        submissions={resolvedSubmissions}
+        submissions={visibleSubmissions}
         onToggleLike={handleToggleProfileLike}
         onSendVibe={handleSendProfileVibe}
         onAddNickname={handleCreateNickname}
@@ -2567,7 +2648,7 @@ export default function App() {
               currentUser={currentUser}
               students={people}
               teachers={teachers}
-              submissions={resolvedSubmissions}
+              submissions={visibleSubmissions}
               likes={profileLikesData}
               vibes={profileVibesData}
               nicknames={resolvedNicknames}
@@ -2818,8 +2899,10 @@ export default function App() {
             <a href="#photos" className="btn small">← Back to magazine</a>
             <span className="gal-kicker">
               {activeFolderObj
-                ? `${activeFolderObj.icon} ${activeFolderObj.label} · ${activeFolderObj.count} ${activeFolderObj.count === 1 ? 'frame' : 'frames'}`
-                : `${photosList.length} frames · 4 folders`}
+                ? activeFolderObj.locked
+                  ? `${activeFolderObj.icon} ${activeFolderObj.label} · Students only 🔒`
+                  : `${activeFolderObj.icon} ${activeFolderObj.label} · ${activeFolderObj.count} ${activeFolderObj.count === 1 ? 'frame' : 'frames'}`
+                : `${visiblePhotosList.length} frames · 4 folders`}
             </span>
           </div>
 
@@ -2834,42 +2917,63 @@ export default function App() {
 
           <AlbumGrid folders={photoFolderMeta} activeKey={activePhotoFolder} variant="gallery" />
 
-          <div className="gal-toolbar">
-            {activeFolderObj && (
-              <a href="#all-photos" className="gal-reset-pill">
-                All ({photosList.length})
-              </a>
-            )}
-            <label className="gal-search-wrap">
-              <span aria-hidden="true">🔍</span>
-              <input
-                type="search"
-                className="gal-search-input"
-                placeholder={
-                  activeFolderObj
-                    ? `Search ${activeFolderObj.label}…`
-                    : 'Search captions, folders or photographers…'
-                }
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search photos"
-              />
-            </label>
-            {!currentUser?.isTeacher && (
-              <a
-                className="btn solid small gal-upload-btn"
-                href={
-                  currentUser
-                    ? `#vault/submit/photo/${activeFolderObj ? activeFolderObj.key : 'campus'}`
-                    : '#login'
-                }
-              >
-                {currentUser ? '+ Add Photo' : 'Login 🔒'}
-              </a>
-            )}
-          </div>
+          {!activeFolderObj?.locked && (
+            <div className="gal-toolbar">
+              {activeFolderObj && (
+                <a href="#all-photos" className="gal-reset-pill">
+                  All ({visiblePhotosList.length})
+                </a>
+              )}
+              <label className="gal-search-wrap">
+                <span aria-hidden="true">🔍</span>
+                <input
+                  type="search"
+                  className="gal-search-input"
+                  placeholder={
+                    activeFolderObj
+                      ? `Search ${activeFolderObj.label}…`
+                      : 'Search captions, folders or photographers…'
+                  }
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  aria-label="Search photos"
+                />
+              </label>
+              {!currentUser?.isTeacher && (
+                <a
+                  className="btn solid small gal-upload-btn"
+                  href={
+                    currentUser
+                      ? `#vault/submit/photo/${activeFolderObj ? activeFolderObj.key : 'campus'}`
+                      : '#login'
+                  }
+                >
+                  {currentUser ? '+ Add Photo' : 'Login 🔒'}
+                </a>
+              )}
+            </div>
+          )}
 
-          {filteredPhotos.length === 0 ? (
+          {activeFolderObj?.locked ? (
+            <div className="gal-empty-state">
+              <span className="gal-empty-ico" aria-hidden="true">🔒</span>
+              <strong>Memes folder is for logged-in students only</strong>
+              <p>
+                {currentUser?.isTeacher
+                  ? 'Only Navodaya batch students (both boys & girls) can view and post inside Memes. Teachers cannot access this folder.'
+                  : 'Sign in with your student profile to unlock batch memes (available to both boys & girls).'}
+              </p>
+              {!currentUser ? (
+                <a className="btn solid small" href="#login">
+                  Log in as Student 🔒
+                </a>
+              ) : (
+                <a className="btn small" href="#all-photos">
+                  ← Back to All Folders
+                </a>
+              )}
+            </div>
+          ) : filteredPhotos.length === 0 ? (
             <div className="gal-empty-state">
               <span className="gal-empty-ico" aria-hidden="true">
                 {activeFolderObj ? activeFolderObj.icon : '📷'}
@@ -3191,7 +3295,7 @@ export default function App() {
               </div>
               <div className="more" style={{ gap: 12, flexWrap: 'wrap' }}>
                 <a className="btn" href="#all-photos">
-                  View all photos ({photosList.length})
+                  View all photos ({visiblePhotosList.length})
                 </a>
                 {!currentUser?.isTeacher && (
                   <a className="btn solid" href={currentUser ? '#vault/submit/photo/campus' : '#login'}>
@@ -3313,21 +3417,31 @@ export default function App() {
             <div className="reader-body">
               {readerItem.type === 'photo' ? (
                 <div className="lb-meta-head">
-                  {(() => {
-                    const fKey = getPhotoFolderKey(readerItem.category);
-                    const fObj = PHOTO_FOLDERS.find((f) => f.key === fKey);
-                    return (
-                      <span className="chip">
-                        {fObj?.icon} {fObj?.label || readerItem.category || 'Campus'}
-                      </span>
-                    );
-                  })()}
-                  {readerItem.author && (
-                    <AuthorBadge
-                      author={readerItem.author}
-                      compact
-                      onOpenProfile={(st) => openProfile(st, 'top')}
-                    />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                    {(() => {
+                      const fKey = getPhotoFolderKey(readerItem.category);
+                      const fObj = PHOTO_FOLDERS.find((f) => f.key === fKey);
+                      const audience = fKey !== 'memes' ? getPhotoAudienceLabel(readerItem.visibility) : null;
+                      return (
+                        <>
+                          <span className="chip">
+                            {fObj?.icon} {fObj?.label || readerItem.category || 'Campus'}
+                          </span>
+                          {audience && <span className="chip">{audience}</span>}
+                        </>
+                      );
+                    })()}
+                  </div>
+                  {readerItem.is_anonymous ? (
+                    <span className="chip">🎭 Anonymous Student</span>
+                  ) : (
+                    readerItem.author && (
+                      <AuthorBadge
+                        author={readerItem.author}
+                        compact
+                        onOpenProfile={(st) => openProfile(st, 'top')}
+                      />
+                    )
                   )}
                 </div>
               ) : (

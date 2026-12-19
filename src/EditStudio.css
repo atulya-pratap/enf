@@ -598,6 +598,49 @@
   font-size: 0.8rem;
 }
 
+/* ---------- Photo Visibility & Anonymity Choice Pills ---------- */
+.photo-policy-note {
+  margin: -4px 0 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+
+.photo-option-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg2);
+  border: 1.5px solid var(--line);
+}
+
+.choice-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.choice-pill {
+  padding: 8px 13px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: 700 0.82rem/1 var(--sans);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.choice-pill:hover {
+  border-color: var(--blue);
+}
+
+.choice-pill.on {
+  background: var(--blue);
+  color: var(--on-blue);
+  border-color: transparent;
+}
+
 @media (min-width: 600px) {
   .edit-row {
     grid-template-columns: 1fr 1fr;

@@ -250,9 +250,9 @@ export default function StudentProfile({
     [person.future_goal]
   );
 
-  // All stories, photos & creative works created by this student
+  // All stories, photos & creative works created by this student (excluding anonymous posts)
   const studentWorks = useMemo(
-    () => submissions.filter((item) => String(item.student_id) === String(person.id)),
+    () => submissions.filter((item) => String(item.student_id) === String(person.id) && !item.is_anonymous),
     [submissions, person.id]
   );
 

@@ -337,6 +337,9 @@ export default function EditStudio({
   const [subForm, setSubForm] = useState({
     section: initialPhotoFolder ? 'photo' : 'creative',
     category: initialPhotoFolder ? normalizePhotoFolderLabel(initialPhotoFolder) : 'Poem',
+    visibility:
+      initialPhotoFolder && normalizePhotoFolderLabel(initialPhotoFolder) === 'Memes' ? 'students' : 'all',
+    is_anonymous: false,
     title: '',
     excerpt: '',
     content: '',
@@ -357,10 +360,13 @@ export default function EditStudio({
 
   useEffect(() => {
     if (initialTab === 'submit' && initialPhotoFolder) {
+      const folder = normalizePhotoFolderLabel(initialPhotoFolder);
       setSubForm((prev) => ({
         ...prev,
         section: 'photo',
-        category: normalizePhotoFolderLabel(initialPhotoFolder),
+        category: folder,
+        visibility: folder === 'Memes' ? 'students' : 'all',
+        is_anonymous: false,
       }));
     }
   }, [initialTab, initialPhotoFolder]);
@@ -474,6 +480,17 @@ export default function EditStudio({
     if (!subForm.title.trim() && !subForm.excerpt.trim() && !subForm.image_url.trim()) return;
     setPublishing(true);
     try {
+      const isPhoto = subForm.section === 'photo';
+      const photoFolder = isPhoto ? normalizePhotoFolderLabel(subForm.category) : null;
+      const resolvedVisibility = !isPhoto
+        ? 'all'
+        : photoFolder === 'Campus'
+          ? 'all'
+          : photoFolder === 'Memes'
+            ? 'students'
+            : subForm.visibility || 'all';
+      const resolvedAnon = isPhoto && photoFolder === 'Memes' ? Boolean(subForm.is_anonymous) : false;
+
       await onCreateSubmission({
         section: subForm.section,
         category: subForm.category.trim(),
@@ -482,6 +499,8 @@ export default function EditStudio({
         content: subForm.content.trim(),
         image_url: subForm.image_url.trim(),
         color_class: subForm.color_class,
+        visibility: resolvedVisibility,
+        is_anonymous: resolvedAnon,
       });
       setSubForm((prev) => ({
         ...prev,
@@ -710,7 +729,13 @@ export default function EditStudio({
                     const sec = e.target.value;
                     const defaultCat =
                       sec === 'creative' ? 'Poem' : sec === 'story' ? 'Campus Life' : 'Campus';
-                    setSubForm({ ...subForm, section: sec, category: defaultCat });
+                    setSubForm({
+                      ...subForm,
+                      section: sec,
+                      category: defaultCat,
+                      visibility: 'all',
+                      is_anonymous: false,
+                    });
                   }}
                 >
                   <option value="creative">Creative Work (Poem, Art, Essay)</option>
@@ -725,7 +750,15 @@ export default function EditStudio({
                   <select
                     className="edit-input"
                     value={normalizePhotoFolderLabel(subForm.category)}
-                    onChange={(e) => setSubForm({ ...subForm, category: e.target.value })}
+                    onChange={(e) => {
+                      const folder = e.target.value;
+                      setSubForm({
+                        ...subForm,
+                        category: folder,
+                        visibility: folder === 'Memes' ? 'students' : 'all',
+                        is_anonymous: folder === 'Memes' ? subForm.is_anonymous : false,
+                      });
+                    }}
                   >
                     {PHOTO_FOLDER_OPTIONS.map((folder) => (
                       <option key={folder} value={folder}>
@@ -744,6 +777,64 @@ export default function EditStudio({
                 )}
               </div>
             </div>
+
+            {subForm.section === 'photo' && (() => {
+              const folder = normalizePhotoFolderLabel(subForm.category);
+              if (folder === 'Campus') {
+                return (
+                  <p className="field-hint photo-policy-note">
+                    🌍 <strong>Campus</strong> photos are visible to everyone (students, teachers &amp; guests).
+                  </p>
+                );
+              }
+              if (folder === 'Memes') {
+                return (
+                  <div className="field photo-option-box">
+                    <label>Meme Author Credit</label>
+                    <div className="choice-pills" role="group" aria-label="Show name or stay anonymous">
+                      <button
+                        type="button"
+                        className={`choice-pill ${!subForm.is_anonymous ? 'on' : ''}`}
+                        onClick={() => setSubForm({ ...subForm, is_anonymous: false })}
+                      >
+                        👤 Show my name
+                      </button>
+                      <button
+                        type="button"
+                        className={`choice-pill ${subForm.is_anonymous ? 'on' : ''}`}
+                        onClick={() => setSubForm({ ...subForm, is_anonymous: true })}
+                      >
+                        🎭 Stay anonymous
+                      </button>
+                    </div>
+                    <small className="field-hint">
+                      🎓 Memes are visible to logged-in students only (boys &amp; girls — hidden from teachers &amp; guests).
+                    </small>
+                  </div>
+                );
+              }
+              return (
+                <div className="field photo-option-box">
+                  <label>Who can see this {folder} photo?</label>
+                  <div className="choice-pills" role="group" aria-label="Photo visibility">
+                    {[
+                      { k: 'all', lbl: '🌍 All (Default)' },
+                      { k: 'boys', lbl: '👦 Boys only' },
+                      { k: 'girls', lbl: '👧 Girls only' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.k}
+                        type="button"
+                        className={`choice-pill ${subForm.visibility === opt.k ? 'on' : ''}`}
+                        onClick={() => setSubForm({ ...subForm, visibility: opt.k })}
+                      >
+                        {opt.lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="field">
               <label>{subForm.section === 'photo' ? 'Photo Caption' : 'Title'}</label>
@@ -823,7 +914,13 @@ export default function EditStudio({
             )}
 
             <button type="submit" className="btn solid" disabled={publishing}>
-              {publishing ? 'Publishing…' : 'Publish Under My Name ✨'}
+              {publishing
+                ? 'Publishing…'
+                : subForm.section === 'photo' &&
+                    normalizePhotoFolderLabel(subForm.category) === 'Memes' &&
+                    subForm.is_anonymous
+                  ? 'Publish Anonymously 🎭'
+                  : 'Publish Under My Name ✨'}
             </button>
           </form>
 
@@ -836,16 +933,27 @@ export default function EditStudio({
                     <div className="log-main">
                       <strong>{w.title || w.excerpt || 'Untitled'}</strong>
                       <small>
-                        {w.section.toUpperCase()}{w.category ? ` · ${w.category}` : ''}
+                        {w.section.toUpperCase()}
+                        {w.category ? ` · ${w.category}` : ''}
+                        {w.visibility === 'boys'
+                          ? ' · 👦 Boys only'
+                          : w.visibility === 'girls'
+                            ? ' · 👧 Girls only'
+                            : w.visibility === 'students'
+                              ? ' · 🎓 Students only'
+                              : ''}
+                        {w.is_anonymous ? ' · 🎭 Anonymous' : ''}
                       </small>
                     </div>
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={() => onOpenProfile(currentUser)}
-                    >
-                      On Profile
-                    </button>
+                    {!w.is_anonymous && (
+                      <button
+                        type="button"
+                        className="btn small"
+                        onClick={() => onOpenProfile(currentUser)}
+                      >
+                        On Profile
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
