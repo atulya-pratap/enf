@@ -256,6 +256,19 @@ export default function StudentProfile({
     [submissions, person.id]
   );
 
+  const studentPhotos = useMemo(
+    () => studentWorks.filter((item) => item.section === 'photo'),
+    [studentWorks]
+  );
+
+  const studentWrittenWorks = useMemo(
+    () => studentWorks.filter((item) => item.section !== 'photo'),
+    [studentWorks]
+  );
+
+  const [showAllProfilePhotos, setShowAllProfilePhotos] = useState(false);
+  const [activePhotoIdx, setActivePhotoIdx] = useState(null);
+
   // All anonymous nicknames given to this student
   const studentNicknames = useMemo(
     () => nicknames.filter((n) => String(n.target_student_id) === String(person.id)),
@@ -276,10 +289,23 @@ export default function StudentProfile({
     [studentNicknames]
   );
 
-  // Start with an empty "why" whenever the page switches to another student
+  // Start fresh whenever switching to another student profile
   useEffect(() => {
     setNicknameReason('');
+    setShowAllProfilePhotos(false);
+    setActivePhotoIdx(null);
   }, [studentKey]);
+
+  useEffect(() => {
+    if (activePhotoIdx === null || studentPhotos.length === 0) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setActivePhotoIdx(null);
+      if (e.key === 'ArrowRight') setActivePhotoIdx((i) => (i + 1) % studentPhotos.length);
+      if (e.key === 'ArrowLeft') setActivePhotoIdx((i) => (i - 1 + studentPhotos.length) % studentPhotos.length);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activePhotoIdx, studentPhotos.length]);
 
   // All public classmate notes written on this student's wall
   const studentNotes = useMemo(
@@ -1635,35 +1661,101 @@ export default function StudentProfile({
             <h2>
               <b>{nextSecNum()}</b>Published in The Chronicle
             </h2>
-            <div className="sp-tl">
-              {studentWorks.map((work) => (
-                <div className="sp-card sp-it" key={work.id}>
-                  <h3>
-                    {work.section.toUpperCase()}
-                    {work.category ? ` · ${work.category}` : ''}
-                  </h3>
-                  {work.title && (
-                    <p style={{ fontWeight: 600, fontSize: 16, marginBottom: 6 }}>{work.title}</p>
-                  )}
-                  {work.image_url && (
-                    <img
-                      src={work.image_url}
-                      alt={work.title || work.excerpt || 'Student submission'}
-                      style={{
-                        width: '100%',
-                        borderRadius: 12,
-                        marginTop: 4,
-                        marginBottom: 8,
-                        display: 'block',
-                      }}
-                    />
-                  )}
-                  {(work.content || work.excerpt) && (
-                    <ReadMoreText text={work.content || work.excerpt} maxWords={60} />
+
+            {studentPhotos.length > 0 && (
+              <div className="sp-photos-block">
+                <div className="sp-photos-head">
+                  <span>
+                    📸 Photos ({studentPhotos.length})
+                  </span>
+                  {showAllProfilePhotos && studentPhotos.length > 6 && (
+                    <button
+                      type="button"
+                      className="sp-read-more"
+                      onClick={() => setShowAllProfilePhotos(false)}
+                    >
+                      Show less
+                    </button>
                   )}
                 </div>
-              ))}
-            </div>
+
+                <div className={showAllProfilePhotos ? 'sp-photo-grid' : 'sp-photo-strip'}>
+                  {(showAllProfilePhotos ? studentPhotos : studentPhotos.slice(0, 6)).map((work, idx) => {
+                    const caption = clean(work.excerpt || work.title);
+                    return (
+                      <button
+                        type="button"
+                        key={work.id || `sp-photo-${idx}`}
+                        className={`sp-photo-tile ${work.image_url ? 'has-img' : 'no-img'}`}
+                        onClick={() => setActivePhotoIdx(idx)}
+                      >
+                        {work.image_url ? (
+                          <img
+                            src={work.image_url}
+                            alt={caption || `${firstName}'s uploaded photo`}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="sp-photo-quote">
+                            <span>{caption || 'Campus moment'}</span>
+                          </div>
+                        )}
+                        <div className="sp-photo-ov">
+                          {work.category && <span className="sp-photo-tag">{work.category}</span>}
+                          {caption && work.image_url && <small>{caption}</small>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {studentPhotos.length > 6 && (
+                  <div className="sp-photo-more-wrap">
+                    <button
+                      type="button"
+                      className="sp-pill-btn"
+                      onClick={() => setShowAllProfilePhotos((v) => !v)}
+                    >
+                      {showAllProfilePhotos
+                        ? 'Show fewer photos'
+                        : `View more (${studentPhotos.length - 6} more · ${studentPhotos.length} total)`}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {studentWrittenWorks.length > 0 && (
+              <div className="sp-tl">
+                {studentWrittenWorks.map((work) => (
+                  <div className="sp-card sp-it" key={work.id}>
+                    <h3>
+                      {work.section.toUpperCase()}
+                      {work.category ? ` · ${work.category}` : ''}
+                    </h3>
+                    {work.title && (
+                      <p style={{ fontWeight: 600, fontSize: 16, marginBottom: 6 }}>{work.title}</p>
+                    )}
+                    {work.image_url && (
+                      <img
+                        src={work.image_url}
+                        alt={work.title || work.excerpt || 'Student submission'}
+                        style={{
+                          width: '100%',
+                          borderRadius: 12,
+                          marginTop: 4,
+                          marginBottom: 8,
+                          display: 'block',
+                        }}
+                      />
+                    )}
+                    {(work.content || work.excerpt) && (
+                      <ReadMoreText text={work.content || work.excerpt} maxWords={60} />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -2167,6 +2259,72 @@ export default function StudentProfile({
             <p className="sp-pfp-cap">
               {fullName}
               {insta ? ` · ${insta.handle}` : house ? ` · ${house} House` : ''}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Uploaded Photo Lightbox Modal */}
+      {activePhotoIdx !== null && studentPhotos[activePhotoIdx] && (
+        <div
+          className="sp-pfp-modal open"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Uploaded photo preview"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActivePhotoIdx(null);
+          }}
+        >
+          <button
+            className="sp-pfp-close"
+            type="button"
+            aria-label="Close photo"
+            onClick={() => setActivePhotoIdx(null)}
+          >
+            ✕
+          </button>
+          {studentPhotos.length > 1 && (
+            <>
+              <button
+                type="button"
+                className="sp-photo-nav prev"
+                aria-label="Previous photo"
+                onClick={() =>
+                  setActivePhotoIdx((i) => (i - 1 + studentPhotos.length) % studentPhotos.length)
+                }
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="sp-photo-nav next"
+                aria-label="Next photo"
+                onClick={() => setActivePhotoIdx((i) => (i + 1) % studentPhotos.length)}
+              >
+                ›
+              </button>
+            </>
+          )}
+          <div className="sp-pfp-box">
+            {studentPhotos[activePhotoIdx].image_url ? (
+              <img
+                className="sp-pfp-full"
+                src={studentPhotos[activePhotoIdx].image_url}
+                alt={clean(studentPhotos[activePhotoIdx].excerpt || studentPhotos[activePhotoIdx].title) || 'Uploaded photo'}
+              />
+            ) : (
+              <div className="sp-photo-quote-full">
+                <span>
+                  {clean(studentPhotos[activePhotoIdx].excerpt || studentPhotos[activePhotoIdx].title) || 'Campus moment'}
+                </span>
+              </div>
+            )}
+            <p className="sp-pfp-cap">
+              {studentPhotos[activePhotoIdx].category || 'Photo'}
+              {clean(studentPhotos[activePhotoIdx].excerpt || studentPhotos[activePhotoIdx].title)
+                ? ` · ${clean(studentPhotos[activePhotoIdx].excerpt || studentPhotos[activePhotoIdx].title)}`
+                : ''}
+              {studentPhotos.length > 1 ? ` · ${activePhotoIdx + 1} / ${studentPhotos.length}` : ''}
             </p>
           </div>
         </div>
