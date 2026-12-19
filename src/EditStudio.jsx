@@ -487,8 +487,12 @@ export default function EditStudio({
         : photoFolder === 'Campus'
           ? 'all'
           : photoFolder === 'Memes'
-            ? 'students'
-            : subForm.visibility || 'all';
+            ? ['students', 'boys', 'girls'].includes(subForm.visibility)
+              ? subForm.visibility
+              : 'students'
+            : ['all', 'boys', 'girls'].includes(subForm.visibility)
+              ? subForm.visibility
+              : 'all';
       const resolvedAnon = isPhoto && photoFolder === 'Memes' ? Boolean(subForm.is_anonymous) : false;
 
       await onCreateSubmission({
@@ -787,52 +791,63 @@ export default function EditStudio({
                   </p>
                 );
               }
-              if (folder === 'Memes') {
-                return (
-                  <div className="field photo-option-box">
-                    <label>Meme Author Credit</label>
-                    <div className="choice-pills" role="group" aria-label="Show name or stay anonymous">
-                      <button
-                        type="button"
-                        className={`choice-pill ${!subForm.is_anonymous ? 'on' : ''}`}
-                        onClick={() => setSubForm({ ...subForm, is_anonymous: false })}
-                      >
-                        👤 Show my name
-                      </button>
-                      <button
-                        type="button"
-                        className={`choice-pill ${subForm.is_anonymous ? 'on' : ''}`}
-                        onClick={() => setSubForm({ ...subForm, is_anonymous: true })}
-                      >
-                        🎭 Stay anonymous
-                      </button>
-                    </div>
-                    <small className="field-hint">
-                      🎓 Memes are visible to logged-in students only (boys &amp; girls — hidden from teachers &amp; guests).
-                    </small>
-                  </div>
-                );
-              }
+              const isMeme = folder === 'Memes';
+              const audienceOptions = isMeme
+                ? [
+                    { k: 'students', lbl: '🎓 All Students (Default)' },
+                    { k: 'boys', lbl: '👦 Boys only' },
+                    { k: 'girls', lbl: '👧 Girls only' },
+                  ]
+                : [
+                    { k: 'all', lbl: '🌍 All (Default)' },
+                    { k: 'boys', lbl: '👦 Boys only' },
+                    { k: 'girls', lbl: '👧 Girls only' },
+                  ];
               return (
-                <div className="field photo-option-box">
-                  <label>Who can see this {folder} photo?</label>
-                  <div className="choice-pills" role="group" aria-label="Photo visibility">
-                    {[
-                      { k: 'all', lbl: '🌍 All (Default)' },
-                      { k: 'boys', lbl: '👦 Boys only' },
-                      { k: 'girls', lbl: '👧 Girls only' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.k}
-                        type="button"
-                        className={`choice-pill ${subForm.visibility === opt.k ? 'on' : ''}`}
-                        onClick={() => setSubForm({ ...subForm, visibility: opt.k })}
-                      >
-                        {opt.lbl}
-                      </button>
-                    ))}
+                <>
+                  <div className="field photo-option-box">
+                    <label>Who can see this {isMeme ? 'Meme' : `${folder} photo`}?</label>
+                    <div className="choice-pills" role="group" aria-label="Photo visibility">
+                      {audienceOptions.map((opt) => (
+                        <button
+                          key={opt.k}
+                          type="button"
+                          className={`choice-pill ${subForm.visibility === opt.k ? 'on' : ''}`}
+                          onClick={() => setSubForm({ ...subForm, visibility: opt.k })}
+                        >
+                          {opt.lbl}
+                        </button>
+                      ))}
+                    </div>
+                    {isMeme && (
+                      <small className="field-hint">
+                        🔒 Hidden from teachers &amp; guests automatically.
+                      </small>
+                    )}
                   </div>
-                </div>
+
+                  {isMeme && (
+                    <div className="field photo-option-box">
+                      <label>Meme Author Credit</label>
+                      <div className="choice-pills" role="group" aria-label="Show name or stay anonymous">
+                        <button
+                          type="button"
+                          className={`choice-pill ${!subForm.is_anonymous ? 'on' : ''}`}
+                          onClick={() => setSubForm({ ...subForm, is_anonymous: false })}
+                        >
+                          👤 Show my name
+                        </button>
+                        <button
+                          type="button"
+                          className={`choice-pill ${subForm.is_anonymous ? 'on' : ''}`}
+                          onClick={() => setSubForm({ ...subForm, is_anonymous: true })}
+                        >
+                          🎭 Stay anonymous
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
               );
             })()}
 

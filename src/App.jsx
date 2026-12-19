@@ -174,9 +174,13 @@ const isPhotoVisibleToUser = (photo, user) => {
   const isStudent = Boolean(user) && !user.isTeacher;
   const gender = String(user?.gender || '').trim().toLowerCase();
 
-  // Memes are strictly visible to logged-in students only (not teachers, not guests; both boys & girls)
+  // Memes are strictly visible to logged-in students only (never teachers/guests), optionally filtered to boys/girls
   if (folderKey === 'memes') {
-    return isStudent;
+    if (!isStudent) return false;
+    const memeVis = String(photo?.visibility || 'students').trim().toLowerCase();
+    if (memeVis === 'boys') return gender === 'male';
+    if (memeVis === 'girls') return gender === 'female';
+    return true;
   }
 
   // Campus is visible to all
@@ -548,7 +552,11 @@ function PhotoTile({ photo, href, variant = 'masonry', index = 0, list, onOpen }
     : photo.author?.name
       ? photo.author.name.split(' ')[0]
       : '';
-  const audienceBadge = folderKey !== 'memes' ? getPhotoAudienceLabel(photo.visibility) : null;
+  const visLower = String(photo.visibility || '').trim().toLowerCase();
+  const audienceBadge =
+    folderKey !== 'memes' || visLower === 'boys' || visLower === 'girls'
+      ? getPhotoAudienceLabel(photo.visibility)
+      : null;
 
   return (
     <a
@@ -3421,7 +3429,11 @@ export default function App() {
                     {(() => {
                       const fKey = getPhotoFolderKey(readerItem.category);
                       const fObj = PHOTO_FOLDERS.find((f) => f.key === fKey);
-                      const audience = fKey !== 'memes' ? getPhotoAudienceLabel(readerItem.visibility) : null;
+                      const visLower = String(readerItem.visibility || '').trim().toLowerCase();
+                      const audience =
+                        fKey !== 'memes' || visLower === 'boys' || visLower === 'girls'
+                          ? getPhotoAudienceLabel(readerItem.visibility)
+                          : null;
                       return (
                         <>
                           <span className="chip">
