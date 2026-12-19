@@ -84,6 +84,89 @@ function EditSectionHeader({ title, subtitle }) {
   );
 }
 
+/** Label row with a compact (i) button that opens the direct photo URL guide modal. */
+function PhotoUrlLabel({ label, onOpenHelp }) {
+  return (
+    <div className="field-label-row">
+      <label>{label}</label>
+      <button
+        type="button"
+        className="info-help-btn"
+        onClick={onOpenHelp}
+        aria-label="How to get a direct photo link"
+        title="How to get direct photo link"
+      >
+        i
+      </button>
+    </div>
+  );
+}
+
+/** Modal explaining how to upload a photo and copy its direct image URL (with Catbox fallback). */
+function PhotoHelpModal({ open, onClose }) {
+  if (!open) return null;
+  return (
+    <>
+      <div className="scrim" onClick={onClose} />
+      <div
+        className="photo-help-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="How to create your Photo link"
+      >
+        <div className="photo-help-head">
+          <h3>📸 How to create your Photo link</h3>
+          <button type="button" className="photo-help-close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+
+        <ol className="photo-help-steps">
+          <li>
+            Open ImgHosting{' '}
+            <a href="https://imghosting.in/#upload/" target="_blank" rel="noopener noreferrer">
+              https://imghosting.in/#upload/
+            </a>
+          </li>
+          <li>
+            Tap <strong>Choose images</strong>.
+          </li>
+          <li>Select your photo.</li>
+          <li>Upload it.</li>
+          <li>
+            After uploading, find <strong>Direct URL</strong>.
+          </li>
+          <li>Copy that link and paste it in the form.</li>
+        </ol>
+
+        <div className="photo-help-warn">
+          <span aria-hidden="true">⚠️</span>
+          <p>
+            <strong>Important:</strong> direct link <em>hi krna</em> warna photo show nhi hogi
+          </p>
+        </div>
+
+        <div className="photo-help-example">
+          <strong>Example:</strong>
+          <code>https://imgh.in/host/5q3zq7</code>
+          <span>That&apos;s it :)</span>
+        </div>
+
+        <div className="photo-help-backup">
+          <strong>If above is not working, use Catbox:</strong>
+          <a href="https://catbox.moe/#" target="_blank" rel="noopener noreferrer">
+            https://catbox.moe/#
+          </a>
+          <p>
+            Tap <strong>Select or drop files</strong>, upload your photo, then copy the direct link shown
+            under the green bar (e.g. <code>https://files.catbox.moe/11kh1v.jpg</code>) and paste it here.
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function SaveStatusBar({
   saving,
   isDirty,
@@ -261,6 +344,16 @@ export default function EditStudio({
     color_class: 'c1',
   });
   const [publishing, setPublishing] = useState(false);
+  const [showPhotoHelp, setShowPhotoHelp] = useState(false);
+
+  useEffect(() => {
+    if (!showPhotoHelp) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowPhotoHelp(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showPhotoHelp]);
 
   useEffect(() => {
     if (initialTab === 'submit' && initialPhotoFolder) {
@@ -673,7 +766,10 @@ export default function EditStudio({
 
             <div className="edit-row">
               <div className="field">
-                <label>Image URL {subForm.section === 'photo' ? '(Required for photos)' : '(Optional)'}</label>
+                <PhotoUrlLabel
+                  label={`Image URL ${subForm.section === 'photo' ? '(Required for photos)' : '(Optional)'}`}
+                  onOpenHelp={() => setShowPhotoHelp(true)}
+                />
                 <input
                   type="url"
                   className="edit-input"
@@ -826,7 +922,10 @@ export default function EditStudio({
             </strong>
 
             <div className="field">
-              <label>Profile Picture URL</label>
+              <PhotoUrlLabel
+                label="Profile Picture URL"
+                onOpenHelp={() => setShowPhotoHelp(true)}
+              />
               <input
                 type="url"
                 className="edit-input"
@@ -1106,7 +1205,10 @@ export default function EditStudio({
             </strong>
 
             <div className="field">
-              <label>Profile Picture URL</label>
+              <PhotoUrlLabel
+                label="Profile Picture URL"
+                onOpenHelp={() => setShowPhotoHelp(true)}
+              />
               <input
                 type="url"
                 className="edit-input"
@@ -1486,6 +1588,8 @@ export default function EditStudio({
           </form>
         </section>
       )}
+
+      <PhotoHelpModal open={showPhotoHelp} onClose={() => setShowPhotoHelp(false)} />
     </main>
   );
 }
