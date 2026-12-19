@@ -207,6 +207,33 @@ button{font:inherit;color:inherit;cursor:pointer}
 .snap-author{position:absolute;top:14px;left:14px;z-index:3}
 .snap-author .author-pill{margin-top:0;background:rgba(255,255,255,.92);color:#141A3C}
 
+/* ---------- Photo Folders (Home + #all-photos) ---------- */
+.pf-home-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 20px}
+.pf-mini-chip{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;box-shadow:3px 3px 0 var(--ink);transition:transform .14s ease,box-shadow .14s ease,border-color .14s ease}
+.pf-mini-chip:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink);border-color:var(--blue)}
+.pf-mini-chip:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+.pf-mini-ico{font-size:1.1rem;line-height:1}
+.pf-mini-name{font:800 .88rem/1.1 var(--sans);letter-spacing:-.01em}
+.pf-mini-chip b{margin-left:auto;padding:3px 8px;border-radius:99px;background:var(--bg2);color:var(--ink);font:700 .72rem/1 var(--sans)}
+
+.pf-top-nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+.pf-top-nav .btn.small{margin-bottom:0}
+.pf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px;margin:0 0 18px;padding-top:10px}
+.pf-card{position:relative;display:flex;flex-direction:column;padding:9px;border:2px solid var(--ink);border-radius:14px;background:var(--card);color:var(--ink);text-decoration:none;box-shadow:4px 4px 0 var(--ink);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.pf-ear{position:absolute;top:-10px;left:12px;width:54px;height:12px;background:var(--card);border:2px solid var(--ink);border-bottom:0;border-radius:8px 8px 0 0}
+.pf-card:hover{transform:translate(-1px,-2px);box-shadow:5px 5px 0 var(--ink)}
+.pf-card.on{border-color:var(--blue);box-shadow:4px 4px 0 var(--blue)}
+.pf-card.on .pf-ear{border-color:var(--blue);background:var(--blue)}
+.pf-cover{position:relative;aspect-ratio:4/3;border-radius:9px;display:grid;place-items:center;border:1px solid var(--line)}
+.pf-empty-ico{font-size:2.1rem;line-height:1}
+.pf-count{position:absolute;right:7px;bottom:7px;z-index:2;padding:3px 8px;border-radius:99px;background:rgba(13,17,36,.82);color:#fff;font:800 .72rem/1 var(--sans)}
+.pf-meta{display:flex;flex-direction:column;gap:2px;padding:9px 2px 2px}
+.pf-meta strong{font:800 .95rem/1.15 var(--sans);letter-spacing:-.02em}
+.pf-meta small{color:var(--muted);font-size:.75rem}
+.pf-filter-strip{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.pf-filter-strip .hpill{text-decoration:none}
+.pf-empty-box{padding:26px 18px;border:2px dashed var(--line);border-radius:14px;background:var(--card);text-align:center}
+
 /* ---------- Creative work ---------- */
 .creative-card{display:flex;flex-direction:column;height:100%;overflow:hidden;border-radius:14px;background:var(--card);border:1.5px solid var(--line);color:var(--ink);text-decoration:none;box-shadow:0 6px 18px -12px rgba(0,0,0,.45);transition:transform .15s ease,border-color .15s ease}
 .creative-card:hover{transform:translateY(-2px);border-color:var(--blue)}
@@ -315,6 +342,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* ---------- Larger screens ---------- */
 @media (min-width:600px){
   .people,.snaps{grid-template-columns:repeat(3,1fr)}
+  .pf-home-strip,.pf-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .minis{grid-template-columns:1fr 1fr}
   .login-card{padding:40px 28px 32px}
 }

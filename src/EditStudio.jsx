@@ -199,6 +199,16 @@ function ConfessionCard({ confession, number }) {
   );
 }
 
+const PHOTO_FOLDER_OPTIONS = ['Campus', 'Memories', 'Memes', 'Others'];
+
+const normalizePhotoFolderLabel = (raw) => {
+  const s = clean(raw).toLowerCase();
+  if (s === 'memories' || s === 'memory') return 'Memories';
+  if (s === 'memes' || s === 'meme') return 'Memes';
+  if (s === 'others' || s === 'other') return 'Others';
+  return 'Campus';
+};
+
 export default function EditStudio({
   currentUser,
   students,
@@ -206,6 +216,7 @@ export default function EditStudio({
   confessions = [],
   activityLogs,
   initialTab = 'confessions',
+  initialPhotoFolder = null,
   unreadInboxCount = 0,
   onOpenProfile,
   onOpenExclusive,
@@ -241,8 +252,8 @@ export default function EditStudio({
   const [saveStatus, setSaveStatus] = useState(null);
 
   const [subForm, setSubForm] = useState({
-    section: 'creative',
-    category: 'Poem',
+    section: initialPhotoFolder ? 'photo' : 'creative',
+    category: initialPhotoFolder ? normalizePhotoFolderLabel(initialPhotoFolder) : 'Poem',
     title: '',
     excerpt: '',
     content: '',
@@ -250,6 +261,16 @@ export default function EditStudio({
     color_class: 'c1',
   });
   const [publishing, setPublishing] = useState(false);
+
+  useEffect(() => {
+    if (initialTab === 'submit' && initialPhotoFolder) {
+      setSubForm((prev) => ({
+        ...prev,
+        section: 'photo',
+        category: normalizePhotoFolderLabel(initialPhotoFolder),
+      }));
+    }
+  }, [initialTab, initialPhotoFolder]);
 
   const baselineForm = useMemo(
     () => (isTeacher ? buildTeacherForm(currentUser) : buildStudentForm(currentUser)),
@@ -595,7 +616,7 @@ export default function EditStudio({
                   onChange={(e) => {
                     const sec = e.target.value;
                     const defaultCat =
-                      sec === 'creative' ? 'Poem' : sec === 'story' ? 'Campus Life' : 'Campus Corner';
+                      sec === 'creative' ? 'Poem' : sec === 'story' ? 'Campus Life' : 'Campus';
                     setSubForm({ ...subForm, section: sec, category: defaultCat });
                   }}
                 >
@@ -606,14 +627,28 @@ export default function EditStudio({
               </div>
 
               <div className="field">
-                <label>Category / Tag</label>
-                <input
-                  type="text"
-                  className="edit-input"
-                  placeholder="e.g. Poem, Sketch, Hostel Stories"
-                  value={subForm.category}
-                  onChange={(e) => setSubForm({ ...subForm, category: e.target.value })}
-                />
+                <label>{subForm.section === 'photo' ? 'Photo Folder' : 'Category / Tag'}</label>
+                {subForm.section === 'photo' ? (
+                  <select
+                    className="edit-input"
+                    value={normalizePhotoFolderLabel(subForm.category)}
+                    onChange={(e) => setSubForm({ ...subForm, category: e.target.value })}
+                  >
+                    {PHOTO_FOLDER_OPTIONS.map((folder) => (
+                      <option key={folder} value={folder}>
+                        {folder}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    className="edit-input"
+                    placeholder="e.g. Poem, Sketch, Hostel Stories"
+                    value={subForm.category}
+                    onChange={(e) => setSubForm({ ...subForm, category: e.target.value })}
+                  />
+                )}
               </div>
             </div>
 
