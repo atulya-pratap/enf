@@ -4,6 +4,8 @@ import StudentProfile from './StudentProfile.jsx';
 import TeacherProfile from './TeacherProfile.jsx';
 import LoginPage from './LoginPage.jsx';
 import { formatTeacherHonorific } from './teacherFormat.js';
+import { HomePhotos } from './PhotoGallery.jsx';
+import { PHOTO_FOLDERS, getPhotoFolderKey } from './photoFolders.js';
 import './App.css';
 
 const EditStudio = lazy(() => import('./EditStudio.jsx'));
@@ -152,22 +154,6 @@ const siteData = {
 
 const badgeColors = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
 const links = [['Home', '#top', 'home'], ['People', '#people', 'people'], ['Stories', '#stories'], ['Photos', '#photos'], ['Creative', '#creative']];
-
-const PHOTO_FOLDERS = [
-  { key: 'campus', label: 'Campus', icon: '🏫', desc: 'Campus buildings, grounds, hostels & morning bells', color: 'c1' },
-  { key: 'memories', label: 'Memories', icon: '🎞️', desc: 'Batch hangouts, events, trips & golden-hour candid moments', color: 'c5' },
-  { key: 'memes', label: 'Memes', icon: '😂', desc: 'Inside jokes, funny edits & Navodaya hostel chaos', color: 'c2' },
-  { key: 'others', label: 'Others', icon: '🗂️', desc: 'Everything else from our batch camera roll', color: 'c3' },
-];
-
-const getPhotoFolderKey = (category) => {
-  const c = String(category || '').trim().toLowerCase();
-  if (!c || c === 'campus' || c === 'campus corner') return 'campus';
-  if (c.includes('memor')) return 'memories';
-  if (c.includes('meme')) return 'memes';
-  if (c === 'others' || c === 'other') return 'others';
-  return 'others';
-};
 
 const isAudienceVisibleToUser = (visibility, user) => {
   const vis = String(visibility || 'all').trim().toLowerCase();
@@ -1225,11 +1211,6 @@ export default function App() {
     () => photoFolderMeta.find((f) => f.key === activePhotoFolder) || null,
     [photoFolderMeta, activePhotoFolder]
   );
-
-  const homePhotosPreview = useMemo(() => {
-    const withImages = visiblePhotosList.filter((p) => Boolean(p.image_url));
-    return (withImages.length >= 5 ? withImages : visiblePhotosList).slice(0, 5);
-  }, [visiblePhotosList]);
 
   const filteredPhotos = useMemo(() => {
     if (activeFolderObj?.locked) return [];
@@ -3293,40 +3274,14 @@ export default function App() {
           </section>
 
           {/* Photos Section */}
-          <section id="photos" className="sec">
-            <div className="wrap">
-              <h2>Photos</h2>
-              <p className="sub">Four curated albums — Campus, Memories, Memes &amp; Others — captured across our batch.</p>
-              <AlbumGrid folders={photoFolderMeta} variant="home" />
-              <div className="gal-bento-label">
-                <span>Latest Frames</span>
-                <a href="#all-photos">Explore gallery ↗</a>
-              </div>
-              <div className="gal-bento">
-                {homePhotosPreview.map((p, idx) => (
-                  <PhotoTile
-                    key={p.id || `home-photo-${idx}`}
-                    photo={p}
-                    href="#photos"
-                    variant="bento"
-                    index={idx}
-                    list={homePhotosPreview}
-                    onOpen={openPhoto}
-                  />
-                ))}
-              </div>
-              <div className="more" style={{ gap: 12, flexWrap: 'wrap' }}>
-                <a className="btn" href="#all-photos">
-                  View all photos ({visiblePhotosList.length})
-                </a>
-                {!currentUser?.isTeacher && (
-                  <a className="btn solid" href={currentUser ? '#vault/submit/photo/campus' : '#login'}>
-                    {currentUser ? '+ Share a Photo' : 'Login to Share 🔒'}
-                  </a>
-                )}
-              </div>
-            </div>
-          </section>
+          <HomePhotos
+            photos={visiblePhotosList}
+            folders={photoFolderMeta}
+            loading={loading}
+            currentUser={currentUser}
+            onOpenPhoto={openPhoto}
+            onOpenProfile={openProfile}
+          />
 
           {/* Creative Work Section */}
           <section id="creative" className="sec">
