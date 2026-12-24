@@ -169,6 +169,20 @@ const getPhotoFolderKey = (category) => {
   return 'others';
 };
 
+const isAudienceVisibleToUser = (visibility, user) => {
+  const vis = String(visibility || 'all').trim().toLowerCase();
+  if (vis === 'all') return true;
+  const isStudent = Boolean(user) && !user.isTeacher;
+  const gender = String(user?.gender || '').trim().toLowerCase();
+  if (vis === 'boys') return isStudent && gender === 'male';
+  if (vis === 'girls') return isStudent && gender === 'female';
+  if (vis === 'students') return isStudent;
+  return true;
+};
+
+const isNicknameVisibleToUser = (nicknameRow, user) =>
+  isAudienceVisibleToUser(nicknameRow?.visibility, user);
+
 const isPhotoVisibleToUser = (photo, user) => {
   const folderKey = getPhotoFolderKey(photo?.category);
   const isStudent = Boolean(user) && !user.isTeacher;
@@ -189,12 +203,7 @@ const isPhotoVisibleToUser = (photo, user) => {
   }
 
   // Memories & Others honor audience setting: all (default) | boys | girls
-  const vis = String(photo?.visibility || 'all').trim().toLowerCase();
-  if (vis === 'all') return true;
-  if (vis === 'boys') return isStudent && gender === 'male';
-  if (vis === 'girls') return isStudent && gender === 'female';
-  if (vis === 'students') return isStudent;
-  return true;
+  return isAudienceVisibleToUser(photo?.visibility, user);
 };
 
 const getPhotoAudienceLabel = (vis) => {
@@ -946,12 +955,12 @@ export default function App() {
       let { data, error } = await fetchAllRows(() =>
         supabase
           .from('nicknames')
-          .select(`${baseCols}, reason`)
+          .select(`${baseCols}, reason, visibility`)
           .order('created_at', { ascending: true })
           .order('id', { ascending: true })
       );
 
-      if (error && /reason/i.test(error.message || '')) {
+      if (error && /reason|visibility/i.test(error.message || '')) {
         const fallbackRes = await fetchAllRows(() =>
           supabase
             .from('nicknames')
@@ -1074,14 +1083,16 @@ export default function App() {
     peopleData.forEach((s) => byId.set(String(s.id), s.name));
     teachersData.forEach((t) => byId.set(`teacher-${t.id}`, t.name));
 
-    return nicknamesData.map((item) => ({
-      ...item,
-      authorName:
-        isAdmin && item.author_student_id != null
-          ? byId.get(String(item.author_student_id)) || `ID #${item.author_student_id}`
-          : null,
-    }));
-  }, [nicknamesData, peopleData, teachersData, isAdmin]);
+    return nicknamesData
+      .filter((item) => isNicknameVisibleToUser(item, currentUser))
+      .map((item) => ({
+        ...item,
+        authorName:
+          isAdmin && item.author_student_id != null
+            ? byId.get(String(item.author_student_id)) || `ID #${item.author_student_id}`
+            : null,
+      }));
+  }, [nicknamesData, peopleData, teachersData, isAdmin, currentUser]);
 
   // Resolve author name & emoji for Classmate Notes & Teacher Tarifs
   const resolvedProfileNotes = useMemo(() => {
@@ -1973,7 +1984,10 @@ export default function App() {
     ).length;
 
     const unreadNicks = nicknamesData.filter(
-      (nk) => String(nk.target_student_id) === myId && !seenSet.has(`nick-${nk.id}`)
+      (nk) =>
+        isNicknameVisibleToUser(nk, currentUser) &&
+        String(nk.target_student_id) === myId &&
+        !seenSet.has(`nick-${nk.id}`)
     ).length;
 
     const unreadAnns = announcementsData.filter((a) => !seenSet.has(`ann-${a.id}`)).length;
