@@ -9,7 +9,14 @@ const getPhotoUrl = (p) => {
 
 const HOUSES = ['All', 'Aravali', 'Nilgiri', 'Shivalik', 'Udaygiri'];
 
-export default function LoginPage({ students, teachers = [], loading, onLoginSuccess, onBack }) {
+export default function LoginPage({
+  students,
+  teachers = [],
+  loading,
+  studentsOnly = false,
+  onLoginSuccess,
+  onBack,
+}) {
   const [role, setRole] = useState('student'); // 'student' | 'teacher'
   const [search, setSearch] = useState('');
   const [houseFilter, setHouseFilter] = useState('All');
@@ -109,14 +116,20 @@ export default function LoginPage({ students, teachers = [], loading, onLoginSuc
   const hasActiveFilter = Boolean(search.trim()) || (role === 'student' && houseFilter !== 'All');
 
   return (
-    <main className="wrap login-page">
-      <button type="button" className="btn small" onClick={onBack}>
-        ← Back to magazine
-      </button>
+    <main className="wrap login-page" style={studentsOnly ? { paddingTop: 28 } : undefined}>
+      {!studentsOnly && (
+        <button type="button" className="btn small" onClick={onBack}>
+          ← Back to magazine
+        </button>
+      )}
 
       <div className="login-card">
         <span className="sticker">
-          {role === 'teacher' ? 'Faculty · JNV Varanasi' : 'Batch 2025–27 · Members Only'}
+          {role === 'teacher'
+            ? 'Faculty · JNV Varanasi'
+            : studentsOnly
+              ? 'Batch 2025–27 · Students Only'
+              : 'Batch 2025–27 · Members Only'}
         </span>
         <p className="note">
           {role === 'teacher' ? 'welcome, respected mentor' : 'welcome back, navodayan'}
@@ -125,29 +138,33 @@ export default function LoginPage({ students, teachers = [], loading, onLoginSuc
         <p className="sub">
           {role === 'teacher'
             ? 'Sign in to customize your mentor card, share a farewell message with the batch, and read student tributes.'
-            : 'Sign in with your name and secret science keyword to unlock the Batch Vault, confessions, and profile editing.'}
+            : studentsOnly
+              ? 'This website is currently open only to logged-in students. Sign in with your name and secret batch password to enter.'
+              : 'Sign in with your name and secret science keyword to unlock the Batch Vault, confessions, and profile editing.'}
         </p>
 
-        <div className="role-switch" role="tablist" aria-label="Choose Student or Teacher login">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={role === 'student'}
-            className={`role-tab ${role === 'student' ? 'on' : ''}`}
-            onClick={() => switchRole('student')}
-          >
-            🎓 Student ({students.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={role === 'teacher'}
-            className={`role-tab ${role === 'teacher' ? 'on' : ''}`}
-            onClick={() => switchRole('teacher')}
-          >
-            👩‍🏫 Teacher ({teachers.length})
-          </button>
-        </div>
+        {!studentsOnly && (
+          <div className="role-switch" role="tablist" aria-label="Choose Student or Teacher login">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={role === 'student'}
+              className={`role-tab ${role === 'student' ? 'on' : ''}`}
+              onClick={() => switchRole('student')}
+            >
+              🎓 Student ({students.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={role === 'teacher'}
+              className={`role-tab ${role === 'teacher' ? 'on' : ''}`}
+              onClick={() => switchRole('teacher')}
+            >
+              👩‍🏫 Teacher ({teachers.length})
+            </button>
+          </div>
+        )}
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
           <div className="field">
@@ -376,7 +393,9 @@ export default function LoginPage({ students, teachers = [], loading, onLoginSuc
               ? 'Verifying…'
               : role === 'teacher'
                 ? 'Open Mentor Dashboard →'
-                : 'Unlock Batch Vault →'}
+                : studentsOnly
+                  ? 'Sign in & Enter Website →'
+                  : 'Unlock Batch Vault →'}
           </button>
         </form>
       </div>

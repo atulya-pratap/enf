@@ -15,6 +15,12 @@ const InboxPage = lazy(() => import('./InboxPage.jsx'));
 // Publishable key: safe to ship, but keep Row Level Security ON (public = read-only) for the student table.
 const supabase = createClient('https://pzplzdgdlnjfwbklxbfd.supabase.co', 'sb_publishable_N3pli21Nl9PtLXeFkiuizg_W5Aw5MpM');
 
+// ============================================================================
+// TEMPORARY STUDENT-ONLY ACCESS GATE
+// Set to `false` (and rebuild) when ready to open the full website publicly.
+// ============================================================================
+const REQUIRE_STUDENT_LOGIN_GATE = true;
+
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Caveat:wght@600;700&display=swap';
 const IMG = (src, w = 800) => {
@@ -1464,6 +1470,9 @@ export default function App() {
 
   const handleLoginSuccess = async (candidate, enteredPassword, role = 'student') => {
     if (role === 'teacher') {
+      if (REQUIRE_STUDENT_LOGIN_GATE) {
+        throw new Error('This website is currently open only to logged-in students.');
+      }
       let validTeacher = null;
       try {
         const { data, error } = await supabase
@@ -1544,7 +1553,13 @@ export default function App() {
       },
     });
     say(`Welcome back, ${validRecord.name.split(' ')[0]}! ✨`);
-    window.location.hash = isInbox ? 'inbox' : isExclusive ? 'exclusive' : 'vault';
+    if (REQUIRE_STUDENT_LOGIN_GATE) {
+      if (!hash || hash === 'login') {
+        window.location.hash = 'top';
+      }
+    } else {
+      window.location.hash = isInbox ? 'inbox' : isExclusive ? 'exclusive' : 'vault';
+    }
   };
 
   const handleLogout = useCallback(() => {
@@ -2253,6 +2268,50 @@ export default function App() {
     });
     setReaderItem({ type: 'story', ...w });
   };
+
+  // Temporary Student-Only Access Gate (controlled by REQUIRE_STUDENT_LOGIN_GATE)
+  if (REQUIRE_STUDENT_LOGIN_GATE && (!currentUser || currentUser.isTeacher)) {
+    const restoringStudentSession =
+      loading && Boolean(currentUserId) && currentUserRole !== 'teacher';
+    return (
+      <div id="top" className="app">
+        <div
+          className="wrap"
+          style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 18, paddingBottom: 0 }}
+        >
+          <button
+            type="button"
+            className="theme"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <span>{theme === 'dark' ? '☀' : '☾'}</span>
+          </button>
+        </div>
+        {restoringStudentSession ? (
+          <main className="wrap login-page">
+            <div className="login-card">
+              <span className="sticker">Batch 2025–27 · Students Only</span>
+              <p className="note">welcome back, navodayan</p>
+              <h2>Loading Your Session…</h2>
+              <p className="sub">Checking your saved student login…</p>
+            </div>
+          </main>
+        ) : (
+          <LoginPage
+            students={peopleData}
+            teachers={teachersData}
+            loading={loading}
+            studentsOnly
+            onLoginSuccess={handleLoginSuccess}
+            onBack={() => { window.location.hash = 'login'; }}
+          />
+        )}
+        <div className={`toast ${toastOn ? 'on' : ''}`} role="status" aria-live="polite">{toast}</div>
+      </div>
+    );
+  }
 
   // Full-screen Cosmic Teacher / Mentor Profile Page
   if (page === 'teacher-profile' && activeTeacher) {
