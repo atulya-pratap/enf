@@ -164,6 +164,7 @@ export default function StudentProfile({
   onBack,
   onStep,
 }) {
+  const canSeeNicknames = Boolean(currentUser) && !currentUser.isTeacher;
   const canvasRef = useRef(null);
   const avatarRef = useRef(null);
   const likeBtnRef = useRef(null);
@@ -1759,8 +1760,8 @@ export default function StudentProfile({
           </section>
         )}
 
-        {/* Nicknames Section (Above Send Vibes) — each nickname with the story behind it */}
-        {studentNicknames.length > 0 && (
+        {/* Nicknames Section (Above Send Vibes) — visible only to logged-in students */}
+        {canSeeNicknames && studentNicknames.length > 0 && (
           <section className="rv">
             <h2>
               <b>{nextSecNum()}</b>Nicknames
@@ -1913,8 +1914,8 @@ export default function StudentProfile({
                   setComposerMode('note');
                   setComposerFeedback(null);
                 }}
-                aria-label="Write a note or nickname"
-                title="Write a note or nickname"
+                aria-label={canSeeNicknames ? 'Write a note or nickname' : 'Write a note'}
+                title={canSeeNicknames ? 'Write a note or nickname' : 'Write a note'}
               >
                 <svg
                   width="20"
@@ -1966,9 +1967,13 @@ export default function StudentProfile({
               </div>
 
               <div
-                className={`sp-mode-tabs ${!isViewingSelf ? 'sp-mode-tabs-3' : ''}`}
+                className={`sp-mode-tabs ${canSeeNicknames && !isViewingSelf ? 'sp-mode-tabs-3' : ''}`}
                 role="group"
-                aria-label="Choose Notes, Nicknames, or Direct Message"
+                aria-label={
+                  canSeeNicknames
+                    ? 'Choose Notes, Nicknames, or Direct Message'
+                    : 'Choose Notes or Direct Message'
+                }
               >
                 <button
                   type="button"
@@ -1977,13 +1982,15 @@ export default function StudentProfile({
                 >
                   Notes
                 </button>
-                <button
-                  type="button"
-                  className={`sp-mode-btn ${composerMode === 'nickname' ? 'on' : ''}`}
-                  onClick={() => handleSelectComposerMode('nickname')}
-                >
-                  Nicknames
-                </button>
+                {canSeeNicknames && (
+                  <button
+                    type="button"
+                    className={`sp-mode-btn ${composerMode === 'nickname' ? 'on' : ''}`}
+                    onClick={() => handleSelectComposerMode('nickname')}
+                  >
+                    Nicknames
+                  </button>
+                )}
                 {!isViewingSelf && (
                   <button
                     type="button"
@@ -2019,7 +2026,7 @@ export default function StudentProfile({
                 </form>
               )}
 
-              {composerMode === 'nickname' && (
+              {canSeeNicknames && composerMode === 'nickname' && (
                 <form className="sp-composer-body" onSubmit={handleNicknameSubmit}>
                   <small className="sp-anon-hint">
                     Posted anonymously — your name will not be shown

@@ -152,6 +152,7 @@ export default function TeacherProfile({
   const singleTapTimerRef = useRef(null);
   const vibeStepRef = useRef({ heart: 0, sparkle: 0, rocket: 0, noodle: 0 });
 
+  const canSeeNicknames = Boolean(currentUser) && !currentUser.isTeacher;
   const [progress, setProgress] = useState(0);
   const [imgFailed, setImgFailed] = useState(false);
   const [topPfpBad, setTopPfpBad] = useState(false);
@@ -1472,7 +1473,7 @@ export default function TeacherProfile({
         )}
 
         {/* Affectionate Titles given by Students */}
-        {teacherTitles.length > 0 && (
+        {canSeeNicknames && teacherTitles.length > 0 && (
           <section className="rv">
             <h2>
               <b>{nextSecNum()}</b>Titles Given by Students
@@ -1655,9 +1656,13 @@ export default function TeacherProfile({
               </div>
 
               <div
-                className={`sp-mode-tabs ${!isViewingSelf ? 'sp-mode-tabs-3' : ''}`}
+                className={`sp-mode-tabs ${canSeeNicknames && !isViewingSelf ? 'sp-mode-tabs-3' : ''}`}
                 role="group"
-                aria-label="Choose Tarif, Title, or Direct Message"
+                aria-label={
+                  canSeeNicknames
+                    ? 'Choose Tarif, Title, or Direct Message'
+                    : 'Choose Tarif or Direct Message'
+                }
               >
                 <button
                   type="button"
@@ -1666,13 +1671,15 @@ export default function TeacherProfile({
                 >
                   Write Tarif 💐
                 </button>
-                <button
-                  type="button"
-                  className={`sp-mode-btn ${composerMode === 'nickname' ? 'on' : ''}`}
-                  onClick={() => handleSelectComposerMode('nickname')}
-                >
-                  Give Title 🏅
-                </button>
+                {canSeeNicknames && (
+                  <button
+                    type="button"
+                    className={`sp-mode-btn ${composerMode === 'nickname' ? 'on' : ''}`}
+                    onClick={() => handleSelectComposerMode('nickname')}
+                  >
+                    Give Title 🏅
+                  </button>
+                )}
                 {!isViewingSelf && (
                   <button
                     type="button"
@@ -1708,7 +1715,7 @@ export default function TeacherProfile({
                 </form>
               )}
 
-              {composerMode === 'nickname' && (
+              {canSeeNicknames && composerMode === 'nickname' && (
                 <form className="sp-composer-body" onSubmit={handleNicknameSubmit}>
                   <small className="sp-anon-hint">
                     Give an affectionate title (e.g. "Physics Wizard", "Best Mentor")

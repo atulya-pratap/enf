@@ -166,8 +166,10 @@ const isAudienceVisibleToUser = (visibility, user) => {
   return true;
 };
 
-const isNicknameVisibleToUser = (nicknameRow, user) =>
-  isAudienceVisibleToUser(nicknameRow?.visibility, user);
+const isNicknameVisibleToUser = (nicknameRow, user) => {
+  if (!user || user.isTeacher) return false;
+  return isAudienceVisibleToUser(nicknameRow?.visibility, user);
+};
 
 const isPhotoVisibleToUser = (photo, user) => {
   const folderKey = getPhotoFolderKey(photo?.category);
@@ -1719,8 +1721,8 @@ export default function App() {
   };
 
   const handleCreateNickname = async (targetStudentId, rawNickname, rawReason = '') => {
-    if (!currentUser) {
-      throw new Error('Please log in first.');
+    if (!currentUser || currentUser.isTeacher) {
+      throw new Error('Only logged-in students can add nicknames.');
     }
     const cleanNick = String(rawNickname || '').trim();
     const cleanReason = String(rawReason || '').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -1739,6 +1741,7 @@ export default function App() {
       target_student_id: String(targetStudentId),
       author_student_id: String(currentUser.id),
       nickname: cleanNick,
+      visibility: 'students',
       ...(cleanReason ? { reason: cleanReason } : {}),
     };
 

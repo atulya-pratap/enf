@@ -787,7 +787,9 @@ export default function InboxPage({
 
           {activityNotifs.length === 0 ? (
             <div className="inb-empty-card">
-              No profile activity yet. Likes, classmate notes, nicknames, and vibes will show up here!
+              {currentUser.isTeacher
+                ? 'No profile activity yet. Likes, notes, and vibes will show up here!'
+                : 'No profile activity yet. Likes, classmate notes, nicknames, and vibes will show up here!'}
             </div>
           ) : (
             <div className="inb-list">
