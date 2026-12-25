@@ -2274,40 +2274,18 @@ export default function App() {
     const restoringStudentSession =
       loading && Boolean(currentUserId) && currentUserRole !== 'teacher';
     return (
-      <div id="top" className="app">
-        <div
-          className="wrap"
-          style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 18, paddingBottom: 0 }}
-        >
-          <button
-            type="button"
-            className="theme"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          >
-            <span>{theme === 'dark' ? '☀' : '☾'}</span>
-          </button>
-        </div>
-        {restoringStudentSession ? (
-          <main className="wrap login-page">
-            <div className="login-card">
-              <span className="sticker">Batch 2025–27 · Students Only</span>
-              <p className="note">welcome back, navodayan</p>
-              <h2>Loading Your Session…</h2>
-              <p className="sub">Checking your saved student login…</p>
-            </div>
-          </main>
-        ) : (
-          <LoginPage
-            students={peopleData}
-            teachers={teachersData}
-            loading={loading}
-            studentsOnly
-            onLoginSuccess={handleLoginSuccess}
-            onBack={() => { window.location.hash = 'login'; }}
-          />
-        )}
+      <div id="top" className="app" style={{ paddingBottom: 0 }}>
+        <LoginPage
+          students={peopleData}
+          teachers={teachersData}
+          loading={loading}
+          studentsOnly
+          restoringSession={restoringStudentSession}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onLoginSuccess={handleLoginSuccess}
+          onBack={() => { window.location.hash = 'login'; }}
+        />
         <div className={`toast ${toastOn ? 'on' : ''}`} role="status" aria-live="polite">{toast}</div>
       </div>
     );
