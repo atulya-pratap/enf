@@ -8,9 +8,12 @@ const getPhotoUrl = (p) => {
   return typeof u === 'string' && u.trim() !== '' ? u.trim() : null;
 };
 
-const rollOf = (p) => clean(p.roll_no).replace(/\.0$/, '');
-
 const HOUSES = ['All', 'Aravali', 'Nilgiri', 'Shivalik', 'Udaygiri'];
+// Change house colours here
+const HOUSE_COLORS = { aravali: '#2f7df4', nilgiri: '#1f9d61', shivalik: '#e5484d', udaygiri: '#e9a310' };
+
+const initials = (name) =>
+  clean(name).split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('');
 
 export default function LoginPage({
   students,
@@ -31,10 +34,8 @@ export default function LoginPage({
   const [brokenAvatars, setBrokenAvatars] = useState({});
   const passRef = useRef(null);
 
-  const isTeacher = role === 'teacher';
-
   const activeRoster = useMemo(() => {
-    const list = (role === 'teacher' ? teachers : students) || [];
+    const list = role === 'teacher' ? teachers : students;
     return [...list].sort((a, b) =>
       clean(a.name).localeCompare(clean(b.name), undefined, { sensitivity: 'base' })
     );
@@ -64,16 +65,14 @@ export default function LoginPage({
     [activeRoster, selectedId]
   );
 
-  // Auto-select only when the typed name is the single match, so people who
-  // share a name (or a first name) can still be picked correctly.
+  // Auto-pick a typed name only when no longer name also matches it
   useEffect(() => {
     const q = search.trim().toLowerCase();
-    if (q && matches.length === 1 && clean(matches[0].name).toLowerCase() === q) {
-      setSelectedId(String(matches[0].id));
-    }
-  }, [search, matches]);
+    if (!q) return;
+    const hits = activeRoster.filter((s) => clean(s.name).toLowerCase().includes(q));
+    if (hits.length === 1 && clean(hits[0].name).toLowerCase() === q) setSelectedId(String(hits[0].id));
+  }, [search, activeRoster]);
 
-  // Once a name is picked, jump straight to the password.
   useEffect(() => {
     if (selectedId) passRef.current?.focus();
   }, [selectedId]);
@@ -94,9 +93,15 @@ export default function LoginPage({
     setError('');
   };
 
-  const clearSelection = () => {
+  const clearPick = () => {
     setSelectedId('');
     setSearch('');
+    setError('');
+  };
+
+  const pick = (p) => {
+    setSelectedId(String(p.id));
+    setSearch(p.name);
     setError('');
   };
 
@@ -131,280 +136,227 @@ export default function LoginPage({
     }
   };
 
-  const avatar = (p) => {
+  const isTeacher = role === 'teacher';
+  const sel = selectedPerson;
+  const hasActiveFilter = Boolean(search.trim()) || (!isTeacher && houseFilter !== 'All');
+
+  const colorOf = (p) => HOUSE_COLORS[clean(p?.house).toLowerCase()] || (isTeacher ? '#c98a12' : '#8b93a7');
+  const detailsOf = (p) => {
+    if (isTeacher) return [p.subject, p.designation].filter(Boolean).join(', ') || 'Faculty';
+    const roll = clean(p.roll_no).replace(/\.0$/, '');
+    return [p.section && `Class XII ${p.section}`, roll && `Roll ${roll}`].filter(Boolean).join(', ') || 'JNV Varanasi';
+  };
+  const face = (p) => {
     const key = `${role}-${p.id}`;
-    const url = !brokenAvatars[key] && getPhotoUrl(p);
-    return url ? (
-      <img
-        src={url}
-        alt=""
-        loading="lazy"
-        onError={() => setBrokenAvatars((prev) => ({ ...prev, [key]: true }))}
-      />
+    const src = !brokenAvatars[key] && getPhotoUrl(p);
+    return src ? (
+      <img src={src} alt="" loading="lazy" onError={() => setBrokenAvatars((prev) => ({ ...prev, [key]: true }))} />
     ) : (
-      <span aria-hidden="true">{p['pfp emoji'] || p.qt_emoji || clean(p.name).charAt(0)}</span>
+      <span>{p['pfp emoji'] || p.qt_emoji || initials(p.name)}</span>
     );
   };
 
-  const hasActiveFilter = Boolean(search.trim()) || (!isTeacher && houseFilter !== 'All');
-  const theme = isTeacher
-    ? undefined
-    : (selectedPerson ? clean(selectedPerson.house) : houseFilter).toLowerCase();
-
-  const idFields = selectedPerson
-    ? (isTeacher
-        ? [['Subject', selectedPerson.subject], ['Designation', selectedPerson.designation]]
-        : [
-            ['House', selectedPerson.house],
-            ['Class', selectedPerson.section && `XII ${selectedPerson.section}`],
-            ['Roll no.', rollOf(selectedPerson)],
-          ]
-      ).filter(([, v]) => v)
-    : [];
-
   return (
-    <main
-      className="wrap login-page"
-      data-house={theme}
-      style={studentsOnly ? { paddingTop: 28 } : undefined}
-    >
+    <main className="wrap login-page" style={studentsOnly ? { paddingTop: 28 } : undefined}>
       {!studentsOnly && (
-        <button type="button" className="lp-back" onClick={onBack}>
+        <button type="button" className="btn small" onClick={onBack}>
           ← Back to magazine
         </button>
       )}
 
-      <div className="lp-card">
-        <header className="lp-head">
-          <span className="lp-badge">
-            {isTeacher
-              ? 'Faculty, JNV Varanasi'
-              : studentsOnly
-                ? 'Batch 2025–27, students only'
-                : 'Batch 2025–27, members only'}
-          </span>
-          <p className="note">{isTeacher ? 'welcome, respected mentor' : 'welcome back, navodayan'}</p>
-          <h2>{isTeacher ? 'Teacher Login' : 'Student Login'}</h2>
-          <p className="sub">
-            {isTeacher
-              ? 'Sign in to customize your mentor card, share a farewell message with the batch, and read student tributes.'
-              : studentsOnly
-                ? 'This website is currently open only to logged-in students. Sign in with your name and secret batch password to enter.'
-                : 'Sign in with your name and secret science keyword to unlock the Batch Vault, confessions, and profile editing.'}
-          </p>
-        </header>
-
-        <div className="lp-body">
-          {!studentsOnly && (
-            <div
-              className={`lp-seg ${isTeacher ? 'teacher' : ''}`}
-              role="tablist"
-              aria-label="Choose Student or Teacher login"
-            >
-              {[
-                ['student', `🎓 Student (${students?.length || 0})`],
-                ['teacher', `👩‍🏫 Teacher (${teachers.length})`],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={role === key}
-                  onClick={() => switchRole(key)}
-                >
-                  {label}
-                </button>
-              ))}
+      <div className="lp-container">
+        <div className="lp-shell">
+          <aside className="lp-hero">
+            <div className="lp-strap" aria-hidden="true" />
+            {/* key replays the lanyard swing on each new pick */}
+            <div key={selectedId || 'empty'} className={`lp-id ${sel ? 'filled' : ''}`} style={{ '--house': colorOf(sel) }}>
+              <div className="lp-id-head">
+                <strong>JNV Varanasi</strong>
+                <span>{isTeacher ? 'Faculty' : 'Batch 2025–27'}</span>
+              </div>
+              <div className="lp-id-body">
+                <div className="lp-photo">{sel ? face(sel) : <span>?</span>}</div>
+                <div className="lp-id-text">
+                  <b>{sel ? sel.name : 'Your name here'}</b>
+                  <span>{sel ? detailsOf(sel) : 'Pick it to fill in your pass'}</span>
+                  {sel && !isTeacher && sel.house && <em>{sel.house} House</em>}
+                </div>
+              </div>
+              <div className="lp-barcode" aria-hidden="true" />
             </div>
-          )}
 
-          <form onSubmit={handleSubmit} noValidate>
-            {selectedPerson ? (
-              <>
-                <div className="lp-step">
-                  <span className="lp-num done">✓</span>
-                  That’s you
-                  <button type="button" className="lp-link" onClick={clearSelection}>
-                    Not you? Change
+            <div className="lp-intro">
+              <p className="note">{isTeacher ? 'welcome, respected mentor' : 'welcome back, navodayan'}</p>
+              <h2>{isTeacher ? 'Teacher Login' : 'Student Login'}</h2>
+              <p className="lp-sub">
+                {isTeacher
+                  ? 'Sign in to customize your mentor card, share a farewell message with the batch, and read student tributes.'
+                  : studentsOnly
+                    ? 'This website is currently open only to logged-in students. Sign in with your name and secret batch password to enter.'
+                    : 'Sign in with your name and secret science keyword to unlock the Batch Vault, confessions, and profile editing.'}
+              </p>
+            </div>
+
+            {/* Four ranges, one per house */}
+            <svg className="lp-ranges" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true">
+              <path fill={HOUSE_COLORS.aravali} d="M0 90V52C30 40 45 16 70 16s42 28 65 30 45-40 75-40 50 42 80 44 40-26 65-26 30 18 45 22v44z" />
+              <path fill={HOUSE_COLORS.nilgiri} d="M0 90V66c30-6 38-26 62-26s40 30 70 30 46-36 76-36 38 34 70 34 40-22 66-22 36 14 56 18v26z" />
+              <path fill={HOUSE_COLORS.shivalik} d="M0 90V74c24-4 44-20 74-20s40 24 74 24 52-24 82-24 42 22 74 22 30-14 52-14 30 8 44 10v18z" />
+              <path fill={HOUSE_COLORS.udaygiri} d="M0 90V82c30 0 40-12 68-12s44 14 76 14 52-18 88-18 46 16 82 16 40-10 58-10 22 3 28 4v14z" />
+            </svg>
+          </aside>
+
+          <form className="lp-form" onSubmit={handleSubmit} noValidate>
+            {!studentsOnly && (
+              <div className={`lp-switch ${isTeacher ? 'right' : ''}`} role="tablist" aria-label="Choose Student or Teacher login">
+                {[['student', 'Student', students.length], ['teacher', 'Teacher', teachers.length]].map(([id, label, n]) => (
+                  <button key={id} type="button" role="tab" aria-selected={role === id} onClick={() => switchRole(id)}>
+                    {label}
+                    <small>{n}</small>
                   </button>
-                </div>
-                <div className="lp-id" key={`${role}-${selectedPerson.id}`} aria-live="polite">
-                  <div className="lp-id-top">
-                    <span>JNV Varanasi</span>
-                    <span>{isTeacher ? 'Faculty' : 'Student'}</span>
-                  </div>
-                  <div className="lp-id-main">
-                    <div className="lp-photo">{avatar(selectedPerson)}</div>
-                    <div className="lp-id-info">
-                      <h3>{selectedPerson.name}</h3>
-                      <dl>
-                        {idFields.map(([label, value]) => (
-                          <div key={label}>
-                            <dt>{label}</dt>
-                            <dd>{value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <label className="lp-step" htmlFor="student-search">
-                  <span className="lp-num">1</span>
-                  Find your name
-                </label>
-                <div className="lp-field">
-                  <input
-                    id="student-search"
-                    type="text"
-                    className="lp-input"
-                    placeholder={
-                      loading
-                        ? 'Loading roster…'
-                        : isTeacher
-                          ? 'Type your name or subject…'
-                          : 'Name, roll no. or house…'
-                    }
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setError('');
-                    }}
-                    autoComplete="off"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      className="lp-side"
-                      onClick={clearSelection}
-                      aria-label="Clear search"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
+                ))}
+              </div>
+            )}
 
-                {!isTeacher && availableHouses.length > 1 && (
-                  <div className="lp-chips" role="group" aria-label="Filter by house">
-                    {availableHouses.map((h) => (
-                      <button
-                        key={h}
-                        type="button"
-                        data-house={h.toLowerCase()}
-                        aria-pressed={houseFilter === h}
-                        className={`lp-chip ${houseFilter === h ? 'on' : ''}`}
-                        onClick={() => {
-                          setHouseFilter(h);
-                          setError('');
-                        }}
-                      >
-                        {h !== 'All' && <i />}
-                        {h === 'All' ? 'All houses' : h}
-                      </button>
-                    ))}
+            <section>
+              <h3 className={`lp-step ${sel ? 'done' : ''}`}>
+                <i>{sel ? '✓' : 1}</i>
+                <label htmlFor="student-search">{sel ? 'Signing in as' : 'Find your name'}</label>
+              </h3>
+
+              {sel ? (
+                <div className="lp-chosen" style={{ '--house': colorOf(sel) }}>
+                  <span className="lp-av">{face(sel)}</span>
+                  <span className="lp-meta">
+                    <strong>{sel.name}</strong>
+                    <small>{detailsOf(sel)}</small>
+                  </span>
+                  <button type="button" onClick={clearPick}>Change</button>
+                </div>
+              ) : (
+                <>
+                  <div className="lp-field">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                    <input
+                      id="student-search"
+                      type="text"
+                      className="lp-input"
+                      placeholder={loading ? 'Loading names…' : isTeacher ? 'Name or subject' : 'Name, roll no or house'}
+                      value={search}
+                      autoComplete="off"
+                      onChange={(e) => {
+                        setSearch(e.target.value);
+                        setError('');
+                      }}
+                      onKeyDown={(e) => {
+                        // Enter picks the only match instead of submitting
+                        if (e.key === 'Enter' && matches.length === 1) {
+                          e.preventDefault();
+                          pick(matches[0]);
+                        }
+                      }}
+                    />
+                    {search && (
+                      <button type="button" className="lp-end" onClick={clearPick} aria-label="Clear search">×</button>
+                    )}
                   </div>
-                )}
 
-                <p className="lp-count">
-                  {loading
-                    ? 'Fetching roster…'
-                    : hasActiveFilter
-                      ? `Showing ${matches.length} of ${activeRoster.length}`
-                      : `All ${activeRoster.length} ${isTeacher ? 'mentors' : 'students'}, A to Z`}
-                </p>
-
-                <div className="lp-list">
-                  {loading ? (
-                    [0, 1, 2, 3].map((i) => <div key={i} className="lp-skel" />)
-                  ) : matches.length === 0 ? (
-                    <div className="lp-empty">
-                      <p>No match found{search ? ` for “${search}”` : ''}.</p>
-                      {hasActiveFilter && (
-                        <button type="button" className="lp-link" onClick={handleClearSearch}>
-                          Show all {activeRoster.length} names
+                  {!isTeacher && availableHouses.length > 1 && (
+                    <div className="lp-chips" role="group" aria-label="Filter by house">
+                      {availableHouses.map((h) => (
+                        <button
+                          key={h}
+                          type="button"
+                          aria-pressed={houseFilter === h}
+                          style={{ '--house': HOUSE_COLORS[h.toLowerCase()] }}
+                          onClick={() => {
+                            setHouseFilter(h);
+                            setError('');
+                          }}
+                        >
+                          {h !== 'All' && <i />}
+                          {h === 'All' ? 'All houses' : h}
                         </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="lp-roster">
+                    <div className="lp-bar">
+                      <span>
+                        {loading
+                          ? 'Fetching names…'
+                          : hasActiveFilter
+                            ? `Showing ${matches.length} of ${activeRoster.length}`
+                            : `${activeRoster.length} ${isTeacher ? 'mentors' : 'students'}, A to Z`}
+                      </span>
+                      {hasActiveFilter && (
+                        <button type="button" onClick={handleClearSearch}>Reset</button>
                       )}
                     </div>
-                  ) : (
-                    matches.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        className="lp-row"
-                        data-house={isTeacher ? undefined : clean(s.house).toLowerCase()}
-                        onClick={() => {
-                          setSelectedId(String(s.id));
-                          setSearch(s.name);
-                          setError('');
-                        }}
-                      >
-                        <span className="lp-av">{avatar(s)}</span>
-                        <span className="lp-meta">
-                          <strong>{s.name}</strong>
-                          <small>
-                            {(isTeacher
-                              ? [s.subject, s.designation]
-                              : [s.section && `XII ${s.section}`, s.house, rollOf(s) && `Roll ${rollOf(s)}`]
-                            )
-                              .filter(Boolean)
-                              .join(', ') || 'JNV Varanasi'}
-                          </small>
-                        </span>
-                        <span className="lp-arrow" aria-hidden="true">›</span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </>
-            )}
+                    <div className="lp-list" role="listbox" aria-label="Select your name">
+                      {loading ? (
+                        [0, 1, 2, 3].map((n) => <div key={n} className="lp-skeleton" />)
+                      ) : matches.length === 0 ? (
+                        <p className="lp-empty">
+                          No name matches{search ? ` “${search}”` : ''}. Check the spelling or reset the filters.
+                        </p>
+                      ) : (
+                        matches.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            role="option"
+                            aria-selected="false"
+                            className="lp-row"
+                            style={{ '--house': colorOf(s) }}
+                            onClick={() => pick(s)}
+                          >
+                            <span className="lp-av">{face(s)}</span>
+                            <span className="lp-meta">
+                              <strong>{s.name}</strong>
+                              <small>{detailsOf(s)}</small>
+                            </span>
+                            {!isTeacher && <em>{s.house}</em>}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </section>
 
-            <div className="lp-tear" />
+            <section>
+              <h3 className="lp-step">
+                <i>2</i>
+                <label htmlFor="student-pass">{isTeacher ? 'Teacher password' : 'Secret batch password'}</label>
+              </h3>
+              <div className="lp-field">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                <input
+                  ref={passRef}
+                  id="student-pass"
+                  type={showPass ? 'text' : 'password'}
+                  className="lp-input"
+                  placeholder="Your assigned password"
+                  value={password}
+                  autoComplete="current-password"
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError('');
+                  }}
+                />
+                <button type="button" className="lp-end" onClick={() => setShowPass((v) => !v)} aria-label={showPass ? 'Hide password' : 'Show password'}>
+                  {showPass ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </section>
 
-            <label className="lp-step" htmlFor="student-pass">
-              <span className="lp-num">2</span>
-              {isTeacher ? 'Teacher password' : 'Secret batch password'}
-            </label>
-            <div className="lp-field">
-              <input
-                ref={passRef}
-                id="student-pass"
-                type={showPass ? 'text' : 'password'}
-                className="lp-input"
-                placeholder="Your assigned password…"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setError('');
-                }}
-                autoComplete="current-password"
-              />
-              <button
-                type="button"
-                className="lp-side"
-                onClick={() => setShowPass((v) => !v)}
-                aria-label={showPass ? 'Hide password' : 'Show password'}
-              >
-                {showPass ? 'Hide' : 'Show'}
-              </button>
-            </div>
-
-            {error && (
-              <p className="login-err" role="alert">
-                {error}
-              </p>
-            )}
+            {error && <p className="lp-err" role="alert">{error}</p>}
 
             <button type="submit" className="lp-submit" disabled={submitting || loading}>
-              {submitting && <span className="lp-spin" />}
-              {submitting
-                ? 'Verifying…'
-                : isTeacher
-                  ? 'Open Mentor Dashboard'
-                  : studentsOnly
-                    ? 'Sign in & enter website'
-                    : 'Unlock Batch Vault'}
+              {submitting ? 'Verifying…' : isTeacher ? 'Open mentor dashboard' : studentsOnly ? 'Sign in and enter' : 'Unlock Batch Vault'}
             </button>
           </form>
         </div>
